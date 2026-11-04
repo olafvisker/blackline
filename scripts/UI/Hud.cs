@@ -56,12 +56,35 @@ public partial class Hud : CanvasLayer
         "Keyboard: W/S flap effort, A/D yaw, arrows pitch + roll";
 
     private MenuRoot _pauseMenu;
+    private Label _players;
+    private string _lastNetStatus = "";
+    private double _netStatusTimer;
     private readonly OsdView _osd = new() { Name = "Osd" };
 
     public override void _Ready()
     {
         AddChild(_osd);
         MoveChild(_osd, 0);
+
+        // Multiplayer: who is flying, top right under the timer; connection news for a few seconds.
+        _players = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            LabelSettings = new LabelSettings
+            {
+                Font = GD.Load<Font>("res://assets/fonts/ShareTechMono-Regular.ttf"),
+                FontSize = 18,
+                OutlineSize = 4,
+                OutlineColor = new Color(0f, 0f, 0f, 0.6f),
+            },
+        };
+        _players.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        _players.OffsetLeft = -500f;
+        _players.OffsetRight = -40f;
+        _players.OffsetTop = 110f;
+        AddChild(_players);
+        MoveChild(_players, 1);
         Setup.Visible = false;
         Calibration.Pilot = Pilot;
 
@@ -102,6 +125,7 @@ public partial class Hud : CanvasLayer
 
     public override void _Process(double delta)
     {
+        UpdatePlayers(delta);
         if (Input.IsActionJustPressed("toggle_setup"))
             Setup.Visible = !Setup.Visible;
         if (Setup.Visible && _drone == null)
@@ -118,6 +142,23 @@ public partial class Hud : CanvasLayer
             Setup.Text = SetupText();
     }
 
+
+    private void UpdatePlayers(double delta)
+    {
+        if (Net.NetSession.Status != _lastNetStatus)
+        {
+            _lastNetStatus = Net.NetSession.Status;
+            _netStatusTimer = 6.0;
+        }
+        _netStatusTimer -= delta;
+        string text = "";
+        if (Net.NetSession.Instance is { Connected: true } net)
+            text = $"ONLINE {net.PlayerCount}\n" + string.Join("\n", net.PlayerNames());
+        if (_netStatusTimer > 0.0 && _lastNetStatus != "")
+            text = text == "" ? _lastNetStatus.ToUpperInvariant() : text + "\n" + _lastNetStatus.ToUpperInvariant();
+        _players.Text = text;
+        _players.Visible = _osd.Visible;
+    }
 
     private string WarningText(FlightController fc, Battery battery)
     {

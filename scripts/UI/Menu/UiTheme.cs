@@ -185,25 +185,26 @@ public static class UiTheme
     }
 
     /// <summary>
-    /// Selectable card (maps): white tile with a hairline border; the chosen one gets a thick red
-    /// bar on the left instead of turning black, so its text stays readable.
+    /// Selectable card (maps), in the style of THE FINALS: a flat, square white tile with a hairline
+    /// border; the chosen one gets a crisp, even red outline and a red underline - no fat side bar,
+    /// and the text stays readable.
     /// </summary>
     private static void StyleCardButton(Theme theme)
     {
         theme.SetTypeVariation(CardButton, "Button");
-        StyleBoxFlat Tile(Color bg, Color border, int left)
+        StyleBoxFlat Tile(Color bg, Color border, int width, int underline)
         {
-            StyleBoxFlat box = Box(bg, 3, border, 1, 22, 14);
-            box.BorderWidthLeft = left;
+            StyleBoxFlat box = Box(bg, 0, border, width, 22, 14);
+            box.BorderWidthBottom = underline;
             return box;
         }
         var white = new Color(1f, 1f, 1f, 0.72f);
-        theme.SetStylebox("normal", CardButton, Tile(white, Raised, 1));
-        theme.SetStylebox("hover", CardButton, Tile(Colors.White, RaisedHover, 1));
-        theme.SetStylebox("pressed", CardButton, Tile(Colors.White, Accent, 6));
-        theme.SetStylebox("hover_pressed", CardButton, Tile(Colors.White, Accent, 6));
-        // Dark ring so keyboard focus is never confused with the red "selected" bar.
-        theme.SetStylebox("focus", CardButton, Ring(Box(Colors.Transparent, 3, Text, 2)));
+        theme.SetStylebox("normal", CardButton, Tile(white, Raised, 1, 1));
+        theme.SetStylebox("hover", CardButton, Tile(Colors.White, RaisedHover, 1, 1));
+        theme.SetStylebox("pressed", CardButton, Tile(Colors.White, Accent, 2, 5));
+        theme.SetStylebox("hover_pressed", CardButton, Tile(Colors.White, Accent, 2, 5));
+        // Dark ring so keyboard focus is never confused with the red "selected" outline.
+        theme.SetStylebox("focus", CardButton, Ring(Box(Colors.Transparent, 0, Text, 2)));
     }
 
     /// <summary>The number box next to sliders: no spinner arrows, the slider and arrow keys do that job.</summary>

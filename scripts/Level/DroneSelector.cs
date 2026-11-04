@@ -26,7 +26,23 @@ public partial class DroneSelector : Node3D
 
     private int _index;
 
-    public override void _Ready() => Spawn(Mathf.Clamp(UserSettings.DroneIndex, 0, Drones.Count - 1));
+    /// <summary>The selector of the level being flown (null in the menu).</summary>
+    public static DroneSelector Active { get; private set; }
+    /// <summary>Catalog index of <see cref="Current"/>.</summary>
+    public int Index => _index;
+
+    public override void _Ready()
+    {
+        Active = this;
+        Spawn(Mathf.Clamp(UserSettings.DroneIndex, 0, Drones.Count - 1));
+        Net.NetSession.Instance?.LevelStarted();
+    }
+
+    public override void _ExitTree()
+    {
+        if (Active == this)
+            Active = null;
+    }
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -51,6 +67,9 @@ public partial class DroneSelector : Node3D
             drone.Pilot = Pilot;
         else if (Current is BirdBody bird)
             bird.Pilot = Pilot;
+        // Multiplayer: everyone gets their own spot on a line through the spawn point.
+        if (Net.NetSession.Instance is { } net)
+            Current.Position = Vector3.Right * (net.SpawnSlot % 2 == 0 ? 1f : -1f) * ((net.SpawnSlot + 1) / 2) * 1.5f;
         AddChild(Current);
 
         CameraRig.Target = (ICameraTarget)Current;

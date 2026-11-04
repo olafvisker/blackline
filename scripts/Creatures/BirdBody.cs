@@ -74,6 +74,9 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
     public float FlapEffort { get; private set; }
     public float FlightTime { get; private set; }
     public int Splats { get; private set; }
+    /// <summary>Visible wingbeat amplitude and phase (multiplayer sends these).</summary>
+    public float WingFlap { get; private set; }
+    public float FlapPhase => _flapPhase;
     /// <summary>Flock birds currently flying with the player (set by <see cref="Birds"/>).</summary>
     public int Followers { get; set; }
     public bool Stalled => State == BirdState.Flying && AngleOfAttack > StallAlpha && Airspeed > 4f && FlapEffort < 0.3f;
@@ -195,7 +198,7 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
 
         _flapVisual = Mathf.Lerp(_flapVisual, State == BirdState.Flying ? FlapEffort : 0f, 1f - Mathf.Exp(-10f * dt));
         // Gliding birds still twitch their wings a little; the full stroke follows the flapping effort.
-        float amplitude = Mathf.Max(_flapVisual, State == BirdState.Flying ? 0.04f : 0f);
+        float amplitude = WingFlap = Mathf.Max(_flapVisual, State == BirdState.Flying ? 0.04f : 0f);
         _visual.SetInstanceCustomData(0, new Color(amplitude, _flapPhase, Fold, 0f));
     }
 

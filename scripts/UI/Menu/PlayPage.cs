@@ -1,4 +1,5 @@
 using Blackline.Flight;
+using Blackline.Net;
 using Blackline.Settings;
 using Godot;
 
@@ -40,6 +41,10 @@ public partial class PlayPage : MenuPage
         AddChild(new Label { Text = "LOADOUT", ThemeTypeVariation = UiTheme.Heading });
         AddChild(LoadoutRow("DRONE", _droneName, _droneInfo, () => Root.OpenPage<DronePage>()));
         AddChild(LoadoutRow("RATES", _ratesName, null, () => Root.OpenPage<ControllerPage>()));
+
+        AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
+        AddChild(new Label { Text = "MULTIPLAYER", ThemeTypeVariation = UiTheme.Heading });
+        AddChild(MultiplayerPanel());
 
         StartButton = new Button { Text = "START FLIGHT", ThemeTypeVariation = UiTheme.Primary, CustomMinimumSize = new Vector2(0, 72) };
         StartButton.AddThemeFontSizeOverride("font_size", 34);
@@ -83,7 +88,7 @@ public partial class PlayPage : MenuPage
         UpdateReady();
     }
 
-    /// <summary>Tag, big name and description; the chosen map gets the red bar.</summary>
+    /// <summary>Tag, big name and description; the chosen map gets the red outline.</summary>
     private Button MapCard(int index, ButtonGroup group)
     {
         MapInfo map = GameCatalog.Maps[index];
@@ -167,6 +172,90 @@ public partial class PlayPage : MenuPage
             UpdateReady();
         };
         row.AddChild(reroll);
+        return row;
+    }
+
+    /// <summary>
+    /// Direct-IP multiplayer: your name, HOST (starts the selected map for everyone who joins) or an
+    /// address and JOIN (loads the host's map). Status shows what the connection is doing.
+    /// </summary>
+    private Control MultiplayerPanel()
+    {
+        var panel = new PanelContainer { ThemeTypeVariation = UiTheme.Card };
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 8);
+        panel.AddChild(box);
+
+        var name = new LineEdit { Text = UserSettings.PlayerName, MaxLength = 16, PlaceholderText = "Pilot", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        name.TextChanged += text =>
+        {
+            UserSettings.PlayerName = text;
+            UserSettings.Notify();
+        };
+        box.AddChild(FieldRow("Name", name, null));
+
+        var host = new Button { Text = "HOST", CustomMinimumSize = new Vector2(140, 0) };
+        host.Pressed += () =>
+        {
+            if (NetSession.Host(UserSettings.PlayerName, NetSession.DefaultPort) == Error.Ok)
+                Root.StartFlight();
+        };
+        var hostInfo = new Label
+        {
+            Text = $"Friends join your IP (port {NetSession.DefaultPort}, UDP).",
+            ThemeTypeVariation = UiTheme.Muted,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var hostRow = new HBoxContainer();
+        hostRow.AddThemeConstantOverride("separation", 12);
+        hostRow.AddChild(hostInfo);
+        hostRow.AddChild(host);
+        box.AddChild(hostRow);
+
+        var address = new LineEdit { Text = UserSettings.JoinAddress, PlaceholderText = "IP or IP:port", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        address.TextChanged += text =>
+        {
+            UserSettings.JoinAddress = text;
+            UserSettings.Notify();
+        };
+        var join = new Button { Text = "JOIN", CustomMinimumSize = new Vector2(140, 0) };
+        join.Pressed += () => NetSession.Join(UserSettings.PlayerName, UserSettings.JoinAddress);
+        address.TextSubmitted += _ => NetSession.Join(UserSettings.PlayerName, UserSettings.JoinAddress);
+        box.AddChild(FieldRow("Join", address, join));
+
+        var status = new Label { ThemeTypeVariation = UiTheme.Muted, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var leave = new Button { Text = "LEAVE", CustomMinimumSize = new Vector2(140, 0), SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
+        leave.Pressed += () => NetSession.Leave("Left the session");
+        var statusRow = new HBoxContainer();
+        statusRow.AddThemeConstantOverride("separation", 12);
+        status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        statusRow.AddChild(status);
+        statusRow.AddChild(leave);
+        box.AddChild(statusRow);
+
+        void Refresh()
+        {
+            if (!IsInstanceValid(status))
+                return;
+            status.Text = NetSession.Status;
+            leave.Visible = NetSession.Instance != null;
+            host.Disabled = join.Disabled = NetSession.Instance != null;
+        }
+        NetSession.Changed += Refresh;
+        TreeExiting += () => NetSession.Changed -= Refresh;
+        Refresh();
+        return panel;
+    }
+
+    private static Control FieldRow(string label, Control field, Control button)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 12);
+        row.AddChild(new Label { Text = label, CustomMinimumSize = new Vector2(70, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.AddChild(field);
+        if (button != null)
+            row.AddChild(button);
         return row;
     }
 

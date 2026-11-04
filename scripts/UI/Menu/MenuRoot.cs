@@ -97,6 +97,28 @@ public partial class MenuRoot : CanvasLayer
         }
         BrandSplash.PlayIntro(ui);
         ShowHome(false);
+        Callable.From(HandleCommandLine).CallDeferred();
+    }
+
+    private static bool _commandLineHandled;
+
+    /// <summary>Quick multiplayer from the command line: -- --host | --join=IP[:port], optionally --name=NAME.</summary>
+    private void HandleCommandLine()
+    {
+        if (_commandLineHandled)
+            return;
+        _commandLineHandled = true;
+        string name = UserSettings.PlayerName;
+        foreach (string arg in OS.GetCmdlineUserArgs())
+            if (arg.StartsWith("--name="))
+                name = arg["--name=".Length..];
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--host" && Net.NetSession.Host(name, Net.NetSession.DefaultPort) == Error.Ok)
+                StartFlight();
+            else if (arg.StartsWith("--join="))
+                Net.NetSession.Join(name, arg["--join=".Length..]);
+        }
     }
 
     public override void _Process(double delta)
@@ -180,6 +202,7 @@ public partial class MenuRoot : CanvasLayer
     public void ReturnToMainMenu()
     {
         FlushSaves();
+        Net.NetSession.Leave();
         GetTree().Paused = false;
         GetTree().ChangeSceneToFile(GameCatalog.MainMenuScene);
     }

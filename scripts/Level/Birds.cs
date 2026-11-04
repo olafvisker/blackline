@@ -150,6 +150,8 @@ public partial class Birds : Node3D
         }
         if (Npcs != null)
             _threats.AddRange(Npcs.Positions);
+        if (Net.NetSession.Instance is { } net)
+            _threats.AddRange(net.RemotePositions());
 
         PhysicsDirectSpaceState3D space = GetWorld3D().DirectSpaceState;
         int index = 0;

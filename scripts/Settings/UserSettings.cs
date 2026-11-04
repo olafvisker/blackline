@@ -33,6 +33,7 @@ public static class UserSettings
     public static float AmbientVolume { get; set; } = 1f;
     public static float FpvFov { get; set; } = 125f;
     /// <summary>Upper limit of the fisheye render scale; higher = sharper center, more GPU load.</summary>
+    /// <summary>Key help and OSD are not saved: every launch starts with the OSD on and the help off.</summary>
     public static bool ShowKeyHelp { get; set; }
     public static bool ShowOsd { get; set; } = true;
     public static float GamepadDeadband { get; set; } = 0.05f;
@@ -42,6 +43,9 @@ public static class UserSettings
     public static int MapIndex { get; set; }
     /// <summary>Seed for generated maps (Construction Park).</summary>
     public static int MapSeed { get; set; } = 1337;
+    /// <summary>Multiplayer: name shown above your drone, and the last address joined.</summary>
+    public static string PlayerName { get; set; } = "Pilot";
+    public static string JoinAddress { get; set; } = "127.0.0.1";
 
     /// <summary>Raised after any setting changed, so live objects (camera, HUD) can re-read them.</summary>
     public static event Action Changed;
@@ -132,13 +136,13 @@ public static class UserSettings
         MasterVolume = (float)file.GetValue(Section, "volume", MasterVolume);
         AmbientVolume = (float)file.GetValue(Section, "ambient_volume", AmbientVolume);
         FpvFov = (float)file.GetValue(Section, "fpv_fov", FpvFov);
-        ShowKeyHelp = (bool)file.GetValue(Section, "key_help", ShowKeyHelp);
-        ShowOsd = (bool)file.GetValue(Section, "osd", ShowOsd);
         GamepadDeadband = (float)file.GetValue(Section, "deadband", GamepadDeadband);
         ArmAngleLimit = (float)file.GetValue(Section, "arm_angle", ArmAngleLimit);
         DroneIndex = (int)file.GetValue(Section, "drone", DroneIndex);
         MapIndex = (int)file.GetValue(Section, "map", MapIndex);
         MapSeed = (int)file.GetValue(Section, "map_seed", MapSeed);
+        PlayerName = (string)file.GetValue(Section, "player_name", PlayerName);
+        JoinAddress = (string)file.GetValue(Section, "join_address", JoinAddress);
     }
 
     private static void Save()
@@ -151,13 +155,13 @@ public static class UserSettings
         file.SetValue(Section, "volume", MasterVolume);
         file.SetValue(Section, "ambient_volume", AmbientVolume);
         file.SetValue(Section, "fpv_fov", FpvFov);
-        file.SetValue(Section, "key_help", ShowKeyHelp);
-        file.SetValue(Section, "osd", ShowOsd);
         file.SetValue(Section, "deadband", GamepadDeadband);
         file.SetValue(Section, "arm_angle", ArmAngleLimit);
         file.SetValue(Section, "drone", DroneIndex);
         file.SetValue(Section, "map", MapIndex);
         file.SetValue(Section, "map_seed", MapSeed);
+        file.SetValue(Section, "player_name", PlayerName);
+        file.SetValue(Section, "join_address", JoinAddress);
         file.Save(SavePath);
     }
 }

@@ -1,6 +1,7 @@
 using Blackline.Cameras;
 using Blackline.Creatures;
 using Blackline.Drone;
+using Blackline.Level;
 using Blackline.Settings;
 using Godot;
 
@@ -62,20 +63,9 @@ public partial class MenuShowcase : Node3D
     {
         _model?.QueueFree();
         _shownIndex = UserSettings.DroneIndex;
-        DroneInfo info = GameCatalog.SelectedDrone;
-        Profiles.Prepare(info); // show the user's build (wheelbase etc.), not the shipped one
-        _model = GD.Load<PackedScene>(info.ScenePath).Instantiate<Node3D>();
-        AddChild(_model);
-        _model.SetPhysicsProcess(false);
-
+        _model = Puppet.Spawn(_shownIndex, this, keepSound: false); // silent in the menu
         _drone = _model as DroneBody;
         _bird = _model as BirdBody;
-        if (_drone != null)
-            _drone.Freeze = true;
-        // Silent in the menu.
-        foreach (Node child in _model.GetChildren())
-            if (child is MotorAudio or BirdAudio)
-                child.QueueFree();
         _scale = _model is ICameraTarget target ? target.CameraSize / ReferenceSize : 1f;
         if (_bird != null)
             _scale *= 1.6f; // a wide flat shape: give it more room than its body size suggests
@@ -88,20 +78,13 @@ public partial class MenuShowcase : Node3D
         float dt = (float)delta;
         _time += dt;
 
-        if (_drone?.Motors != null)
-        {
-            // Hover power with a little life in it.
-            for (int i = 0; i < _drone.Motors.Length; i++)
-            {
-                float output = 0.32f + 0.04f * Mathf.Sin(_time * 1.7f + i * 1.3f);
-                _drone.Motors[i].Update(output, _drone.Battery.Voltage, dt);
-            }
-        }
+        if (_drone != null)
+            Puppet.Animate(_drone, 0.32f + 0.04f * Mathf.Sin(_time * 1.7f), 0f, 0f, dt); // hover power with a little life
         else if (_bird != null)
         {
             // Glide, with a few slow wingbeats every few seconds.
             float burst = Mathf.Clamp(Mathf.Sin(_time * 0.7f) * 3f - 2f, 0f, 1f);
-            _bird.Pose(0.04f + 0.5f * burst, _time * Mathf.Tau * 2.6f, 0f);
+            Puppet.Animate(_bird, 0.04f + 0.5f * burst, 0f, _time * Mathf.Tau * 2.6f, dt);
         }
 
         Vector3 bob = new Vector3(Mathf.Sin(_time * 0.37f) * 0.03f, Mathf.Sin(_time * 0.83f) * 0.025f, Mathf.Sin(_time * 0.29f) * 0.03f) * _scale;
