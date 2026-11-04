@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/triplanar_pbr.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete/Concrete_Panels_01/Concrete_Panels_01_Base_Color.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete/Concrete_Panels_01/Concrete_Panels_01_Normal.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete/Concrete_Panels_01/Concrete_Panels_01_Roughness.jpg" id="4"]
+
+[resource]
+resource_name = "facade_sky"
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/roughness_texture = ExtResource("4")
+shader_parameter/albedo_color = Color(0.65, 0.82, 1, 1)
+shader_parameter/roughness = 1.0
+shader_parameter/normal_strength = 0.45
+shader_parameter/uv_scale = 0.2500
+shader_parameter/sharpness = 4.0

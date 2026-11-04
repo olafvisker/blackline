@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PidTune" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Flight/PidTune.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+P = Vector3(0.022, 0.023, 0.04)
+I = Vector3(0.28, 0.3, 0.35)
+D = Vector3(0.0003, 0.00032, 0)
+FeedForward = Vector3(0.0003, 0.00032, 0.0003)

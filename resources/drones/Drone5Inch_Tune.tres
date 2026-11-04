@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="PidTune" format=3 uid="uid://hq4epciam6g7"]
+
+[ext_resource type="Script" uid="uid://f7komon155jd" path="res://scripts/Flight/PidTune.cs" id="1"]
+
+[resource]
+script = ExtResource("1")

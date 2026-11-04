@@ -1,0 +1,85 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/Level/Atmosphere.cs" id="1_atmo"]
+[ext_resource type="Script" path="res://scripts/Controls/PilotInput.cs" id="2_input"]
+[ext_resource type="PackedScene" path="res://scenes/drones/Drone5Inch.tscn" id="3_drone"]
+[ext_resource type="Script" path="res://scripts/Cameras/CameraRig.cs" id="4_cam"]
+[ext_resource type="PackedScene" path="res://scenes/ui/Hud.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://scenes/drones/Whoop75.tscn" id="8_whoop"]
+[ext_resource type="PackedScene" path="res://scenes/birds/Hawk.tscn" id="8_hawk"]
+[ext_resource type="Script" path="res://scripts/Level/DroneSelector.cs" id="9_selector"]
+[ext_resource type="Script" path="res://scripts/Level/ConstructionPark.cs" id="11_park"]
+[ext_resource type="Script" path="res://scripts/Level/AmbientAudio.cs" id="12_ambient"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambient/wind.wav" id="13_wind"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambient/meadow_birds.wav" id="14_birds"]
+[ext_resource type="Script" path="res://scripts/Level/Birds.cs" id="17_birds"]
+[ext_resource type="Script" path="res://scripts/Level/NpcDrones.cs" id="18_npcs"]
+[ext_resource type="Environment" path="res://assets/environments/clear_day.tres" id="15_env"]
+[ext_resource type="CameraAttributesPractical" path="res://assets/environments/clear_day_camera.tres" id="16_cam"]
+
+
+[node name="ConstructionPark" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("15_env")
+camera_attributes = ExtResource("16_cam")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 60, 0)
+rotation_degrees = Vector3(-42, -25, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 1.7
+light_angular_distance = 0.5
+shadow_enabled = true
+shadow_blur = 1.2
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 300.0
+
+[node name="Atmosphere" type="Node" parent="."]
+script = ExtResource("1_atmo")
+Wind = Vector3(1.2, 0, 0.5)
+GustStrength = 1.0
+
+[node name="AmbientAudio" type="Node" parent="." node_paths=PackedStringArray("Listener")]
+script = ExtResource("12_ambient")
+WindLoop = ExtResource("13_wind")
+BirdsLoop = ExtResource("14_birds")
+Listener = NodePath("../CameraRig")
+
+[node name="PilotInput" type="Node" parent="."]
+script = ExtResource("2_input")
+
+[node name="Park" type="Node3D" parent="."]
+script = ExtResource("11_park")
+
+[node name="CameraRig" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 3)
+script = ExtResource("4_cam")
+
+[node name="DroneLight" type="OmniLight3D" parent="CameraRig"]
+light_color = Color(1, 0.94, 0.85, 1)
+light_energy = 0.25
+light_specular = 0.2
+omni_range = 7.0
+omni_attenuation = 1.5
+
+[node name="Hud" parent="." node_paths=PackedStringArray("Pilot", "CameraRig") instance=ExtResource("5_hud")]
+Pilot = NodePath("../PilotInput")
+CameraRig = NodePath("../CameraRig")
+
+[node name="DroneSelector" type="Node3D" parent="." node_paths=PackedStringArray("Pilot", "CameraRig", "Hud")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.19, 0)
+script = ExtResource("9_selector")
+Drones = Array[PackedScene]([ExtResource("3_drone"), ExtResource("8_whoop"), ExtResource("8_hawk")])
+Pilot = NodePath("../PilotInput")
+CameraRig = NodePath("../CameraRig")
+Hud = NodePath("../Hud")
+
+[node name="NpcDrones" type="Node3D" parent="." node_paths=PackedStringArray("Selector")]
+script = ExtResource("18_npcs")
+Selector = NodePath("../DroneSelector")
+
+[node name="Birds" type="Node3D" parent="." node_paths=PackedStringArray("Selector", "Npcs")]
+script = ExtResource("17_birds")
+Selector = NodePath("../DroneSelector")
+Npcs = NodePath("../NpcDrones")

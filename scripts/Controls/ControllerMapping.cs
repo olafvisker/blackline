@@ -1,0 +1,113 @@
+using Godot;
+
+namespace Blackline.Controls;
+
+/// <summary>
+/// One controller axis mapped onto a pilot input. <see cref="Zero"/> is the raw
+/// value that means 0 (stick centered / throttle down / switch off) and
+/// <see cref="Full"/> the raw value that means 1 (full right / forward / up / on).
+/// This handles inverted axes and off-center radios with one formula.
+/// </summary>
+public struct AxisBinding
+{
+    public int Axis;
+    public float Zero;
+    public float Full;
+
+    public AxisBinding(int axis, float zero, float full)
+    {
+        Axis = axis;
+        Zero = zero;
+        Full = full;
+    }
+
+    public static AxisBinding None => new(-1, 0f, 1f);
+
+    public bool IsBound => Axis >= 0 && !Mathf.IsEqualApprox(Zero, Full);
+
+    public float Read(float[] raw) => IsBound && Axis < raw.Length ? (raw[Axis] - Zero) / (Full - Zero) : 0f;
+}
+
+/// <summary>Which controller axis drives which stick, saved per device in user://controls.cfg.</summary>
+public class ControllerMapping
+{
+    private const string SavePath = "user://controls.cfg";
+
+    public AxisBinding Throttle;
+    public AxisBinding Yaw;
+    public AxisBinding Pitch;
+    public AxisBinding Roll;
+    public AxisBinding ArmSwitch;
+    /// <summary>Flight mode switch: off = acro, on = angle.</summary>
+    public AxisBinding ModeSwitch;
+    /// <summary>Turtle mode (flip over after crash) switch.</summary>
+    public AxisBinding TurtleSwitch;
+
+    /// <summary>Mode 2 gamepad. Sticks report "up" as -1; the throttle uses only the upper half of the stick.</summary>
+    public static ControllerMapping GamepadDefault() => new()
+    {
+        Throttle = new((int)JoyAxis.LeftY, 0f, -1f),
+        Yaw = new((int)JoyAxis.LeftX, 0f, 1f),
+        Pitch = new((int)JoyAxis.RightY, 0f, -1f),
+        Roll = new((int)JoyAxis.RightX, 0f, 1f),
+        ArmSwitch = AxisBinding.None,
+        ModeSwitch = AxisBinding.None,
+        TurtleSwitch = AxisBinding.None,
+    };
+
+    /// <summary>EdgeTX/OpenTX USB joystick, AETR order: CH1..CH7 = axes 0..6, arm CH5, angle CH6, turtle CH7.</summary>
+    public static ControllerMapping RadioDefault() => new()
+    {
+        Roll = new(0, 0f, 1f),
+        Pitch = new(1, 0f, 1f),
+        Throttle = new(2, -1f, 1f),
+        Yaw = new(3, 0f, 1f),
+        ArmSwitch = new(4, -1f, 1f),
+        ModeSwitch = new(5, -1f, 1f),
+        TurtleSwitch = new(6, -1f, 1f),
+    };
+
+    public static ControllerMapping Load(string deviceName)
+    {
+        var file = new ConfigFile();
+        if (file.Load(SavePath) != Error.Ok || !file.HasSection(deviceName))
+            return null;
+
+        return new ControllerMapping
+        {
+            Throttle = LoadBinding(file, deviceName, "throttle"),
+            Yaw = LoadBinding(file, deviceName, "yaw"),
+            Pitch = LoadBinding(file, deviceName, "pitch"),
+            Roll = LoadBinding(file, deviceName, "roll"),
+            ArmSwitch = LoadBinding(file, deviceName, "arm"),
+            ModeSwitch = LoadBinding(file, deviceName, "mode"),
+            TurtleSwitch = LoadBinding(file, deviceName, "turtle"),
+        };
+    }
+
+    public void Save(string deviceName)
+    {
+        var file = new ConfigFile();
+        file.Load(SavePath); // keep other devices; a missing file is fine
+        SaveBinding(file, deviceName, "throttle", Throttle);
+        SaveBinding(file, deviceName, "yaw", Yaw);
+        SaveBinding(file, deviceName, "pitch", Pitch);
+        SaveBinding(file, deviceName, "roll", Roll);
+        SaveBinding(file, deviceName, "arm", ArmSwitch);
+        SaveBinding(file, deviceName, "mode", ModeSwitch);
+        SaveBinding(file, deviceName, "turtle", TurtleSwitch);
+        file.Save(SavePath);
+    }
+
+    private static AxisBinding LoadBinding(ConfigFile file, string section, string name) => new(
+        (int)file.GetValue(section, name + "_axis", -1),
+        (float)file.GetValue(section, name + "_zero", 0f),
+        (float)file.GetValue(section, name + "_full", 1f));
+
+    private static void SaveBinding(ConfigFile file, string section, string name, AxisBinding binding)
+    {
+        file.SetValue(section, name + "_axis", binding.Axis);
+        file.SetValue(section, name + "_zero", binding.Zero);
+        file.SetValue(section, name + "_full", binding.Full);
+    }
+}

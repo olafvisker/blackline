@@ -1,0 +1,43 @@
+[gd_scene format=3 uid="uid://cy6egxco8fljs"]
+
+[ext_resource type="Script" uid="uid://cu1ve68wie451" path="res://scripts/UI/Menu/MenuRoot.cs" id="1_menu"]
+[ext_resource type="Script" uid="uid://f7ccd4oxwhbw" path="res://scripts/UI/Menu/MenuStage.cs" id="2_level"]
+[ext_resource type="Script" uid="uid://c2y260x754g84" path="res://scripts/UI/Menu/MenuShowcase.cs" id="3_showcase"]
+[ext_resource type="PackedScene" uid="uid://dhrhmvw7exfue" path="res://scenes/drones/Drone5Inch.tscn" id="4_drone"]
+[ext_resource type="Environment" uid="uid://cmq3pd7btix4n" path="res://assets/environments/menu_haze.tres" id="5_env"]
+[ext_resource type="CameraAttributesPractical" path="res://assets/environments/menu_camera.tres" id="6_cam"]
+
+[node name="MainMenu" type="Node3D" unique_id=1474175584]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1084551267]
+environment = ExtResource("5_env")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1266530219]
+transform = Transform3D(0.970296, -0.138761, 0.198171, 0, 0.819152, 0.573576, -0.241922, -0.556539, 0.79482, 0, 60, 0)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.4
+light_angular_distance = 0.5
+shadow_enabled = true
+shadow_blur = 1.2
+directional_shadow_max_distance = 200.0
+
+[node name="Level" type="Node3D" parent="." unique_id=1681942827]
+script = ExtResource("2_level")
+
+[node name="Camera" type="Camera3D" parent="." unique_id=1596554814]
+attributes = ExtResource("6_cam")
+current = true
+fov = 50.0
+near = 0.02
+far = 2000.0
+
+[node name="Showcase" type="Node3D" parent="." unique_id=1505857991 node_paths=PackedStringArray("Camera")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 0.55, -2.2)
+script = ExtResource("3_showcase")
+DroneScene = ExtResource("4_drone")
+Camera = NodePath("../Camera")
+LookOffset = Vector3(-0.38, 0.18, 0)
+CameraOffset = Vector3(-0.4, 0.3, 0.85)
+
+[node name="Menu" type="CanvasLayer" parent="." unique_id=23434010]
+script = ExtResource("1_menu")

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><clipPath id="tile"><rect width="256" height="256" rx="56"/></clipPath></defs>
+<rect width="256" height="256" rx="56" fill="rgb(235, 237, 242)"/>
+<g clip-path="url(#tile)">
+<polygon points="107.0,-2.0 141.0,-2.0 37.0,258.0 3.0,258.0" fill="rgb(18, 20, 26)"/>
+<polygon points="167.0,-2.0 201.0,-2.0 97.0,258.0 63.0,258.0" fill="rgb(158, 163, 173)"/>
+<polygon points="227.0,-2.0 261.0,-2.0 157.0,258.0 123.0,258.0" fill="rgb(227, 38, 31)"/>
+</g>
+</svg>

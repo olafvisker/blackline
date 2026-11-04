@@ -1,0 +1,66 @@
+[gd_scene format=3 uid="uid://dhrhmvw7exfue"]
+
+[ext_resource type="Script" uid="uid://dcqkeu3h1vaeo" path="res://scripts/Drone/DroneBody.cs" id="1_body"]
+[ext_resource type="Resource" uid="uid://cr4hf7oonw1i0" path="res://resources/drones/Drone5Inch.tres" id="2_config"]
+[ext_resource type="Resource" uid="uid://hq4epciam6g7" path="res://resources/drones/Drone5Inch_Tune.tres" id="3_tune"]
+[ext_resource type="Resource" path="res://resources/rates/Freestyle.tres" id="4_rates"]
+[ext_resource type="PackedScene" uid="uid://dipqisurphk2w" path="res://assets/drones/fpv_5inch_v2/FPV_5_1.fbx" id="5_model"]
+[ext_resource type="Script" uid="uid://ca884rf7r3a1p" path="res://scripts/Drone/MaterialRemap.cs" id="6_remap"]
+[ext_resource type="Script" uid="uid://pt7xhc77upvn" path="res://scripts/Drone/PropDiscs.cs" id="7_discs"]
+[ext_resource type="Script" uid="uid://dkccnmbf78exr" path="res://scripts/Drone/MotorAudio.cs" id="8_audio"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_frame"]
+friction = 0.6
+bounce = 0.15
+
+[sub_resource type="BoxShape3D" id="Shape_body"]
+size = Vector3(0.06, 0.045, 0.15)
+
+[sub_resource type="CylinderShape3D" id="Shape_prop"]
+height = 0.02
+radius = 0.062
+
+[node name="Drone5Inch" type="RigidBody3D" unique_id=1387336465]
+physics_material_override = SubResource("PhysicsMaterial_frame")
+script = ExtResource("1_body")
+Config = ExtResource("2_config")
+Tune = ExtResource("3_tune")
+Rates = ExtResource("4_rates")
+
+[node name="Model" parent="." unique_id=1615494891 instance=ExtResource("5_model")]
+transform = Transform3D(0.05, 0, 0, 0, 0.0720697, 0, 0, 0, 0.05, 0, 0, 0)
+script = ExtResource("6_remap")
+MaterialDir = "res://assets/drones/fpv_5inch_v2/materials"
+
+[node name="BodyShape" type="CollisionShape3D" parent="." unique_id=147785063]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0)
+shape = SubResource("Shape_body")
+
+[node name="PropShapeRR" type="CollisionShape3D" parent="." unique_id=12865594]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08798871, 0, 0.07207236)
+shape = SubResource("Shape_prop")
+
+[node name="PropShapeFR" type="CollisionShape3D" parent="." unique_id=1329615531]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08763502, 0, -0.07171868)
+shape = SubResource("Shape_prop")
+
+[node name="PropShapeRL" type="CollisionShape3D" parent="." unique_id=1656733198]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08763499, 0, 0.07207238)
+shape = SubResource("Shape_prop")
+
+[node name="PropShapeFL" type="CollisionShape3D" parent="." unique_id=2005258523]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08798868, 0, -0.07207237)
+shape = SubResource("Shape_prop")
+
+[node name="PropDiscs" type="Node3D" parent="." unique_id=1144884325 node_paths=PackedStringArray("Drone")]
+script = ExtResource("7_discs")
+Drone = NodePath("..")
+
+[node name="MotorAudio" type="AudioStreamPlayer3D" parent="." unique_id=528972620 node_paths=PackedStringArray("Drone")]
+script = ExtResource("8_audio")
+Drone = NodePath("..")
+Loudness = 0.4
+WhineLevel = 0.06
+AirLevel = 0.45
+RumbleLevel = 0.15
+HarmonicRolloff = 1.25

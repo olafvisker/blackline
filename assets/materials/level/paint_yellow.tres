@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "paint_yellow"
+albedo_color = Color(1, 0.76, 0.05, 1)
+metallic = 0.0
+roughness = 0.45

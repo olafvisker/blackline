@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "rubber_pad"
+albedo_color = Color(0.15, 0.15, 0.17, 1)
+metallic = 0
+roughness = 0.85

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DroneConfig" format=3 uid="uid://cr4hf7oonw1i0"]
+
+[ext_resource type="Script" uid="uid://cmv11jbfj7ww4" path="res://scripts/Drone/DroneConfig.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "5\" Freestyle 6S"
+Mass = 0.65
+Wheelbase = 0.235
+PropHeight = -0.005
+PropDiameter = 0.127
+PropPitch = 0.109
+TorqueToThrust = 0.012
+RotorDragCoefficient = 6.5e-05
+RotorInertia = 9e-06
+SpinUpTime = 0.015
+SpinDownTime = 0.018
+IdleCommand = 0.055
+DriveEfficiency = 0.8
+InternalResistance = 0.025
+AvionicsCurrent = 0.8

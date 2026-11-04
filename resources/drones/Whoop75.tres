@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="DroneConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Drone/DroneConfig.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Air75 II Whoop 1S"
+Mass = 0.034
+Wheelbase = 0.075
+PropHeight = 0.0
+Inertia = Vector3(1.8e-05, 3e-05, 1.6e-05)
+DragArea = Vector3(0.0025, 0.005, 0.0022)
+PropDiameter = 0.0406
+PropPitch = 0.0356
+PropBlades = 3
+TorqueToThrust = 0.007
+RotorDragCoefficient = 2.8e-06
+RotorInertia = 6e-08
+MaxThrust = 0.46
+MaxRpm = 52000.0
+ReferenceVoltage = 3.7
+SpinUpTime = 0.012
+SpinDownTime = 0.015
+IdleCommand = 0.06
+DriveEfficiency = 0.6
+CellCount = 1
+CapacityMah = 450.0
+InternalResistance = 0.035
+AvionicsCurrent = 0.3
+GyroNoise = 6.0
+CameraMount = Vector3(0, 0.012, -0.024)
+CameraTilt = 20.0

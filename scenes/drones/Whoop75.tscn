@@ -1,0 +1,163 @@
+[gd_scene format=3 uid="uid://dj6u3smd6pi4t"]
+
+[ext_resource type="Script" uid="uid://dcqkeu3h1vaeo" path="res://scripts/Drone/DroneBody.cs" id="1_body"]
+[ext_resource type="Resource" path="res://resources/drones/Whoop75.tres" id="2_config"]
+[ext_resource type="Resource" path="res://resources/drones/Whoop75_Tune.tres" id="3_tune"]
+[ext_resource type="Resource" path="res://resources/rates/Freestyle.tres" id="4_rates"]
+[ext_resource type="Script" uid="uid://pt7xhc77upvn" path="res://scripts/Drone/PropDiscs.cs" id="5_discs"]
+[ext_resource type="Script" uid="uid://dkccnmbf78exr" path="res://scripts/Drone/MotorAudio.cs" id="6_audio"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_frame"]
+friction = 0.5
+bounce = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Material_frame"]
+cull_mode = 2
+albedo_color = Color(0.08, 0.08, 0.09, 1)
+roughness = 0.6
+
+[sub_resource type="CylinderMesh" id="Mesh_duct"]
+material = SubResource("Material_frame")
+top_radius = 0.0225
+bottom_radius = 0.0225
+height = 0.013
+radial_segments = 32
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="BoxMesh" id="Mesh_arm"]
+material = SubResource("Material_frame")
+size = Vector3(0.006, 0.003, 0.075)
+
+[sub_resource type="StandardMaterial3D" id="Material_motor"]
+albedo_color = Color(0.55, 0.57, 0.6, 1)
+metallic = 0.8
+roughness = 0.35
+
+[sub_resource type="CylinderMesh" id="Mesh_motor"]
+material = SubResource("Material_motor")
+top_radius = 0.005
+bottom_radius = 0.005
+height = 0.008
+
+[sub_resource type="StandardMaterial3D" id="Material_canopy"]
+albedo_color = Color(1, 0.45, 0.08, 1)
+roughness = 0.4
+
+[sub_resource type="BoxMesh" id="Mesh_canopy"]
+material = SubResource("Material_canopy")
+size = Vector3(0.022, 0.016, 0.03)
+
+[sub_resource type="BoxMesh" id="Mesh_camera"]
+material = SubResource("Material_frame")
+size = Vector3(0.012, 0.012, 0.01)
+
+[sub_resource type="StandardMaterial3D" id="Material_battery"]
+albedo_color = Color(0.85, 0.12, 0.12, 1)
+roughness = 0.5
+
+[sub_resource type="BoxMesh" id="Mesh_battery"]
+material = SubResource("Material_battery")
+size = Vector3(0.016, 0.008, 0.042)
+
+[sub_resource type="BoxShape3D" id="Shape_body"]
+size = Vector3(0.024, 0.03, 0.044)
+
+[sub_resource type="CylinderShape3D" id="Shape_duct"]
+height = 0.014
+radius = 0.0235
+
+[node name="Whoop75" type="RigidBody3D" unique_id=1578142913]
+physics_material_override = SubResource("PhysicsMaterial_frame")
+script = ExtResource("1_body")
+Config = ExtResource("2_config")
+Tune = ExtResource("3_tune")
+Rates = ExtResource("4_rates")
+
+[node name="Model" type="Node3D" parent="." unique_id=1494760263]
+
+[node name="DuctRR" type="MeshInstance3D" parent="Model" unique_id=118432893]
+transform = Transform3D(1, 0, 0, 0, 0.53932375, 0, 0, 0, 1, 0.0265, 0, 0.0265)
+mesh = SubResource("Mesh_duct")
+
+[node name="DuctFR" type="MeshInstance3D" parent="Model" unique_id=164179414]
+transform = Transform3D(1, 0, 0, 0, 0.53932375, 0, 0, 0, 1, 0.0265, 0, -0.0265)
+mesh = SubResource("Mesh_duct")
+
+[node name="DuctRL" type="MeshInstance3D" parent="Model" unique_id=1006125817]
+transform = Transform3D(1, 0, 0, 0, 0.53932375, 0, 0, 0, 1, -0.0265, 0, 0.0265)
+mesh = SubResource("Mesh_duct")
+
+[node name="DuctFL" type="MeshInstance3D" parent="Model" unique_id=1905794406]
+transform = Transform3D(1, 0, 0, 0, 0.53932375, 0, 0, 0, 1, -0.0265, 0, -0.0265)
+mesh = SubResource("Mesh_duct")
+
+[node name="ArmA" type="MeshInstance3D" parent="Model" unique_id=1708634305]
+transform = Transform3D(0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, 0.7071, 0, -0.005, 0)
+mesh = SubResource("Mesh_arm")
+
+[node name="ArmB" type="MeshInstance3D" parent="Model" unique_id=104607100]
+transform = Transform3D(0.7071, 0, -0.7071, 0, 1, 0, 0.7071, 0, 0.7071, 0, -0.005, 0)
+mesh = SubResource("Mesh_arm")
+
+[node name="MotorRR" type="MeshInstance3D" parent="Model" unique_id=1854224755]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0265, -0.003, 0.0265)
+mesh = SubResource("Mesh_motor")
+
+[node name="MotorFR" type="MeshInstance3D" parent="Model" unique_id=404022591]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0265, -0.003, -0.0265)
+mesh = SubResource("Mesh_motor")
+
+[node name="MotorRL" type="MeshInstance3D" parent="Model" unique_id=1129818542]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0265, -0.003, 0.0265)
+mesh = SubResource("Mesh_motor")
+
+[node name="MotorFL" type="MeshInstance3D" parent="Model" unique_id=409724744]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0265, -0.003, -0.0265)
+mesh = SubResource("Mesh_motor")
+
+[node name="Canopy" type="MeshInstance3D" parent="Model" unique_id=493814179]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0.002)
+mesh = SubResource("Mesh_canopy")
+
+[node name="Camera" type="MeshInstance3D" parent="Model" unique_id=887591624]
+transform = Transform3D(1, 0, 0, 0, 0.9397, 0.342, 0, -0.342, 0.9397, 0, 0.01, -0.017)
+mesh = SubResource("Mesh_camera")
+
+[node name="Battery" type="MeshInstance3D" parent="Model" unique_id=910076061]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.011, 0.004)
+mesh = SubResource("Mesh_battery")
+
+[node name="BodyShape" type="CollisionShape3D" parent="." unique_id=1984863362]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.002)
+shape = SubResource("Shape_body")
+
+[node name="DuctShapeRR" type="CollisionShape3D" parent="." unique_id=1469904169]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0265, 0, 0.0265)
+shape = SubResource("Shape_duct")
+
+[node name="DuctShapeFR" type="CollisionShape3D" parent="." unique_id=1001766242]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0265, 0, -0.0265)
+shape = SubResource("Shape_duct")
+
+[node name="DuctShapeRL" type="CollisionShape3D" parent="." unique_id=11339900]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0265, 0, 0.0265)
+shape = SubResource("Shape_duct")
+
+[node name="DuctShapeFL" type="CollisionShape3D" parent="." unique_id=898459249]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0265, 0, -0.0265)
+shape = SubResource("Shape_duct")
+
+[node name="PropDiscs" type="Node3D" parent="." unique_id=2045568446 node_paths=PackedStringArray("Drone")]
+script = ExtResource("5_discs")
+Drone = NodePath("..")
+
+[node name="MotorAudio" type="AudioStreamPlayer3D" parent="." unique_id=1468682763 node_paths=PackedStringArray("Drone")]
+script = ExtResource("6_audio")
+Drone = NodePath("..")
+Loudness = 0.22
+PolePairs = 6
+AirLevel = 0.3
+RumbleLevel = 0.03
+HarmonicRolloff = 1.3
