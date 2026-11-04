@@ -30,14 +30,25 @@ public partial class NetSession : Node
     public bool Connected { get; private set; }
     public string LocalName { get; private set; } = "Pilot";
 
+    /// <summary>How far in the past other players are drawn, so there is always a newer snapshot to blend towards.</summary>
+    private const double InterpolationDelay = 0.1;
+
+    private struct Snapshot
+    {
+        public double Time; // sender clock (s)
+        public Vector3 Position, Velocity;
+        public Quaternion Rotation;
+    }
+
     private sealed class Remote
     {
         public string Name = "Pilot";
         public int Kind = -1;
-        public Vector3 Position, Velocity;
-        public Quaternion Rotation = Quaternion.Identity;
         public float Flap, Fold, Phase;
         public double Received = -100.0;
+        /// <summary>Local clock minus sender clock, tracked as the smallest seen (least network delay).</summary>
+        public double ClockOffset = double.MaxValue;
+        public readonly List<Snapshot> Snapshots = new();
         public Node3D Puppet;
         public Label3D Tag;
         public int PuppetKind = -1;
@@ -218,19 +229,28 @@ public partial class NetSession : Node
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = 1)]
-    private void State(int kind, Vector3 position, Quaternion rotation, Vector3 velocity, float flap, float fold, float phase)
+    private void State(double time, int kind, Vector3 position, Quaternion rotation, Vector3 velocity, float flap, float fold, float phase)
     {
         if (!_remotes.TryGetValue(Multiplayer.GetRemoteSenderId(), out Remote remote))
             return;
+        double now = Now();
         remote.Kind = kind;
-        remote.Position = position;
-        remote.Rotation = rotation.Normalized();
-        remote.Velocity = velocity;
         remote.Flap = flap;
         remote.Fold = fold;
-        remote.Phase = phase;
-        remote.Received = Time.GetTicksMsec() / 1000.0;
+        remote.Received = now;
+        // Clock offset: the smallest (local - sender) seen is the one with the least network delay.
+        // It creeps up slowly so clock drift and route changes are followed.
+        remote.ClockOffset = Math.Min(remote.ClockOffset + 0.002, now - time);
+
+        List<Snapshot> list = remote.Snapshots;
+        if (list.Count > 0 && time <= list[^1].Time)
+            return; // out of order
+        list.Add(new Snapshot { Time = time, Position = position, Velocity = velocity, Rotation = rotation.Normalized() });
+        if (list.Count > 32)
+            list.RemoveAt(0);
     }
+
+    private static double Now() => Time.GetTicksUsec() / 1_000_000.0;
 
     // ---------------------------------------------------------------- per frame
 
@@ -265,32 +285,26 @@ public partial class NetSession : Node
             fold = bird.Fold;
             phase = bird.FlapPhase;
         }
-        Rpc(MethodName.State, level.Index, craft.GlobalPosition, craft.GlobalBasis.GetRotationQuaternion(), velocity, flap, fold, phase);
+        Rpc(MethodName.State, Now(), level.Index, craft.GlobalPosition, craft.GlobalBasis.GetRotationQuaternion(), velocity, flap, fold, phase);
     }
 
     private void UpdatePuppets(DroneSelector level, float dt)
     {
-        double now = Time.GetTicksMsec() / 1000.0;
+        double now = Now();
         Node world = level?.GetParent();
         foreach (Remote remote in _remotes.Values)
         {
-            double age = now - remote.Received;
-            if (world == null || age > StaleSeconds || remote.Kind < 0)
+            if (world == null || now - remote.Received > StaleSeconds || remote.Kind < 0 || remote.Snapshots.Count == 0)
             {
                 FreePuppet(remote);
                 continue;
             }
+            Sample(remote, now - remote.ClockOffset - InterpolationDelay, out Vector3 position, out Quaternion rotation);
             if (remote.Puppet == null || !IsInstanceValid(remote.Puppet) || remote.PuppetKind != remote.Kind)
-                SpawnPuppet(remote, world);
+                SpawnPuppet(remote, world, position, rotation);
 
-            // Extrapolate a little along the last velocity, then ease towards it (hides 30 Hz steps and jitter).
-            Vector3 target = remote.Position + remote.Velocity * (float)Math.Min(age, 0.25);
             Node3D puppet = remote.Puppet;
-            float blend = 1f - Mathf.Exp(-18f * dt);
-            Vector3 position = puppet.GlobalPosition.DistanceTo(target) > 8f ? target : puppet.GlobalPosition.Lerp(target, blend);
-            Quaternion rotation = puppet.GlobalBasis.GetRotationQuaternion().Slerp(remote.Rotation, blend);
             puppet.GlobalTransform = new Transform3D(new Basis(rotation), position);
-
             remote.Phase += Mathf.Tau * (2.2f + 3.3f * remote.Flap) * dt;
             Puppet.Animate(puppet, remote.Flap, remote.Fold, remote.Phase, dt);
             float lift = puppet is BirdBody ? 0.6f : 0.35f;
@@ -298,11 +312,47 @@ public partial class NetSession : Node
         }
     }
 
-    private void SpawnPuppet(Remote remote, Node world)
+    /// <summary>
+    /// Pose at sender time <paramref name="t"/>: cubic Hermite between the two snapshots around it
+    /// (positions and velocities, so curves stay curves), or a short extrapolation past the newest one.
+    /// </summary>
+    private static void Sample(Remote remote, double t, out Vector3 position, out Quaternion rotation)
+    {
+        List<Snapshot> list = remote.Snapshots;
+        // Drop snapshots that are entirely in the past (keep one before t).
+        while (list.Count > 2 && list[1].Time <= t)
+            list.RemoveAt(0);
+
+        Snapshot a = list[0];
+        if (list.Count == 1 || t <= a.Time)
+        {
+            // Only one snapshot (extrapolate a little), or t before the oldest (hold it).
+            float ahead = (float)Math.Clamp(t - a.Time, 0.0, 0.25);
+            position = a.Position + a.Velocity * ahead;
+            rotation = a.Rotation;
+            return;
+        }
+        Snapshot b = list[1];
+        if (t >= b.Time)
+        {
+            float ahead = (float)Math.Min(t - b.Time, 0.25);
+            position = b.Position + b.Velocity * ahead;
+            rotation = b.Rotation;
+            return;
+        }
+        float span = (float)(b.Time - a.Time);
+        float s = (float)((t - a.Time) / span);
+        float s2 = s * s, s3 = s2 * s;
+        position = a.Position * (2f * s3 - 3f * s2 + 1f) + a.Velocity * (span * (s3 - 2f * s2 + s))
+            + b.Position * (-2f * s3 + 3f * s2) + b.Velocity * (span * (s3 - s2));
+        rotation = a.Rotation.Slerp(b.Rotation, s);
+    }
+
+    private void SpawnPuppet(Remote remote, Node world, Vector3 position, Quaternion rotation)
     {
         FreePuppet(remote);
         remote.Puppet = Puppet.Spawn(remote.Kind, world, keepSound: true);
-        remote.Puppet.GlobalTransform = new Transform3D(new Basis(remote.Rotation), remote.Position);
+        remote.Puppet.GlobalTransform = new Transform3D(new Basis(rotation), position);
         remote.PuppetKind = remote.Kind;
         remote.Tag = new Label3D
         {
