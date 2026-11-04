@@ -58,7 +58,7 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
     /// <summary>Average flapping force at full effort, in body weights.</summary>
     [Export] public float FlapStrength { get; set; } = 1.7f;
     /// <summary>Above this airspeed flapping stops adding thrust (m/s).</summary>
-    [Export] public float FlapTopSpeed { get; set; } = 24f;
+    [Export] public float FlapTopSpeed { get; set; } = 32f;
     /// <summary>Head-on impact speed that knocks the bird out (m/s).</summary>
     [Export] public float SplatSpeed { get; set; } = 11f;
 
