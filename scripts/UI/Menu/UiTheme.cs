@@ -185,26 +185,19 @@ public static class UiTheme
     }
 
     /// <summary>
-    /// Selectable card (maps), in the style of THE FINALS: a flat, square white tile with a hairline
-    /// border; the chosen one gets a crisp, even red outline and a red underline - no fat side bar,
-    /// and the text stays readable.
+    /// Selectable card (maps): a rounded white tile with a hairline border; the chosen one gets an
+    /// even red outline all round - no side or bottom bars, and the text stays readable.
     /// </summary>
     private static void StyleCardButton(Theme theme)
     {
         theme.SetTypeVariation(CardButton, "Button");
-        StyleBoxFlat Tile(Color bg, Color border, int width, int underline)
-        {
-            StyleBoxFlat box = Box(bg, 0, border, width, 22, 14);
-            box.BorderWidthBottom = underline;
-            return box;
-        }
         var white = new Color(1f, 1f, 1f, 0.72f);
-        theme.SetStylebox("normal", CardButton, Tile(white, Raised, 1, 1));
-        theme.SetStylebox("hover", CardButton, Tile(Colors.White, RaisedHover, 1, 1));
-        theme.SetStylebox("pressed", CardButton, Tile(Colors.White, Accent, 2, 5));
-        theme.SetStylebox("hover_pressed", CardButton, Tile(Colors.White, Accent, 2, 5));
+        theme.SetStylebox("normal", CardButton, Box(white, 3, Raised, 1, 22, 14));
+        theme.SetStylebox("hover", CardButton, Box(Colors.White, 3, RaisedHover, 1, 22, 14));
+        theme.SetStylebox("pressed", CardButton, Box(Colors.White, 3, Accent, 2, 22, 14));
+        theme.SetStylebox("hover_pressed", CardButton, Box(Colors.White, 3, Accent, 2, 22, 14));
         // Dark ring so keyboard focus is never confused with the red "selected" outline.
-        theme.SetStylebox("focus", CardButton, Ring(Box(Colors.Transparent, 0, Text, 2)));
+        theme.SetStylebox("focus", CardButton, Ring(Box(Colors.Transparent, 3, Text, 2)));
     }
 
     /// <summary>The number box next to sliders: no spinner arrows, the slider and arrow keys do that job.</summary>
