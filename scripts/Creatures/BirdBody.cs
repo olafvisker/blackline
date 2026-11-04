@@ -441,6 +441,9 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
         Land();
     }
 
+    /// <summary>Sets the wings directly, for a bird that is only shown (menu showcase, physics off).</summary>
+    public void Pose(float flap, float phase, float fold) => _visual?.SetInstanceCustomData(0, new Color(flap, phase, fold, 0f));
+
     /// <summary>Puts the bird in the air at <paramref name="position"/>, flying level along <paramref name="velocity"/> (tests).</summary>
     public void Launch(Vector3 position, Vector3 velocity)
     {
