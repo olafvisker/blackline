@@ -78,6 +78,7 @@ public partial class OsdView : Control
         {
             BirdState.Perched => "PERCHED",
             BirdState.Stunned => "OUCH",
+            _ when bird.Tucked => "DIVE BOMB",
             _ when bird.Stalled => "STALL",
             _ when bird.Fold > 0.5f => "STOOP",
             _ when bird.FlapEffort > 0.15f => "FLAPPING",
@@ -102,7 +103,7 @@ public partial class OsdView : Control
 
         Vector2 center = size * 0.5f + new Vector2(0f, size.Y * 0.2f);
         if (bird.State == BirdState.Perched && blink)
-            Text(center, "THROTTLE UP TO TAKE OFF", SmallSize, HorizontalAlignment.Center);
+            Text(center, bird.Tucked ? "ARM TO OPEN YOUR WINGS" : "THROTTLE UP TO TAKE OFF", SmallSize, HorizontalAlignment.Center);
         else if (bird.State == BirdState.Stunned)
             Text(center, "* SPLAT *", Size, HorizontalAlignment.Center, Alert);
     }

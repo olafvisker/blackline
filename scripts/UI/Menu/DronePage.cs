@@ -60,7 +60,8 @@ public partial class DronePage : MenuPage
         {
             Note(_body, drone.Description);
             Heading(_body, "How to fly a bird");
-            Note(_body, "Throttle = flapping effort. Flapping costs stamina; gliding and perching give it back. Arm button (R / A) = one power flap.");
+            Note(_body, "Throttle = flapping effort. Flapping costs stamina; gliding and perching give it back. Power flap: M / B.");
+            Note(_body, "Disarm (arm switch, or R / A) folds the wings tight: a dive bomb. Arm again to open them and pull out.");
             Note(_body, "Roll banks the wings and they level out on their own - hold full roll for a barrel roll. Pull to climb (too much and you stall), push to dive, push hard with the throttle closed to tuck your wings and stoop.");
             Note(_body, "Touch down slowly with the throttle low to perch. Hit a wall too fast and you see stars. Chase camera by default; C switches to the bird's eye view.");
             return;

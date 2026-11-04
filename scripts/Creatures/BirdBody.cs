@@ -79,6 +79,8 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
     public float FlapPhase => _flapPhase;
     /// <summary>Flock birds currently flying with the player (set by <see cref="Birds"/>).</summary>
     public int Followers { get; set; }
+    /// <summary>"Disarmed": wings folded tight, no flapping - a dive bomb. Arm again to open them.</summary>
+    public bool Tucked { get; private set; }
     public bool Stalled => State == BirdState.Flying && AngleOfAttack > StallAlpha && Airspeed > 4f && FlapEffort < 0.3f;
 
     public Vector3 CameraMount => new(0f, 0.12f, -0.45f);
@@ -99,6 +101,7 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
     private BirdAudio _audio;
     private Transform3D _spawn;
     private PhysicsRayQueryParameters3D _ray;
+    private bool? _lastArmSwitch;
     private float _bank, _yaw, _flapPhase, _flapVisual, _powerCooldown, _stun, _perchGrace;
     private Vector3 _tumble;
     private int _frame;
@@ -174,7 +177,16 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
             ResetToSpawn();
         if (Input.IsActionJustPressed("reset_in_place"))
             Recover();
-        bool powerFlap = Input.IsActionJustPressed("arm") && _powerCooldown <= 0f && Stamina > 0.08f;
+        // Arm/disarm opens/folds the wings: radio switch on change only (like the drones), arm button toggles.
+        bool? armSwitch = Pilot?.ArmSwitch;
+        if (armSwitch.HasValue && _lastArmSwitch.HasValue && armSwitch != _lastArmSwitch)
+            Tucked = !armSwitch.Value;
+        _lastArmSwitch = armSwitch;
+        if (Input.IsActionJustPressed("arm"))
+            Tucked = !Tucked;
+        bool powerFlap = Input.IsActionJustPressed("flight_mode") && _powerCooldown <= 0f && Stamina > 0.08f;
+        if (powerFlap)
+            Tucked = false;
 
         switch (State)
         {
@@ -217,7 +229,7 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
         GlobalBasis = Basis.FromEuler(new Vector3(0f, _yaw, 0f));
         _perchGrace -= dt;
 
-        if (powerFlap || (s.Throttle > 0.35f && _perchGrace <= 0f))
+        if (powerFlap || (s.Throttle > 0.35f && _perchGrace <= 0f && !Tucked))
         {
             TakeOff();
             return;
@@ -256,8 +268,8 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
             float target = s.Roll * MaxBank;
             _bank += Mathf.Wrap(target - _bank, -Mathf.Pi, Mathf.Pi) * (1f - Mathf.Exp(-5f * dt));
         }
-        float tuck = Mathf.Clamp((s.Pitch - 0.45f) / 0.4f, 0f, 1f) * (1f - s.Throttle);
-        Fold = Mathf.Lerp(Fold, tuck, 1f - Mathf.Exp(-6f * dt));
+        float tuck = Tucked ? 1f : Mathf.Clamp((s.Pitch - 0.45f) / 0.4f, 0f, 1f) * (1f - s.Throttle);
+        Fold = Mathf.Lerp(Fold, tuck, 1f - Mathf.Exp((Tucked ? -12f : -6f) * dt));
         // Pitch asks for a load factor, which the bird turns into an angle of attack: centred = 1 g (straight
         // path, more in a bank so turns hold height), pulling = up to MaxPullG, pushing = negative g.
         // Fast, that is a small angle; slow, a big one - and pulling hard when slow stalls the wing.
@@ -311,7 +323,7 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
         Vector3 force = liftDir * (q * area * cl) - flow * (q * (area * cd + BodyDragArea));
 
         // ---- flapping: a push on every downstroke
-        float effort = s.Throttle * (Stamina > 0f ? 1f : 0.25f);
+        float effort = Tucked ? 0f : s.Throttle * (Stamina > 0f ? 1f : 0.25f);
         FlapEffort = Mathf.Lerp(FlapEffort, effort, 1f - Mathf.Exp(-6f * dt));
         float frequency = 2.2f + 3.3f * FlapEffort;
         float previous = _flapPhase;

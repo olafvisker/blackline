@@ -50,7 +50,7 @@ public partial class Hud : CanvasLayer
     }
 
     private const string BirdHelp =
-        "Throttle: flap (costs stamina, gliding refills it)   R / A: power flap   Roll: bank (full stick = barrel roll)\n" +
+        "Throttle: flap (costs stamina, gliding refills it)   R / A / arm switch: fold wings (dive bomb)   M / B: power flap   Roll: bank (full stick = barrel roll)\n" +
         "Pitch: pull to climb, push to dive, push hard + throttle off = tuck wings   Yaw: tail   Land slowly with low throttle to perch\n" +
         "C / Y: camera   F / Start: recover   Backspace / Back: back to start   V / D-pad up: next drone   F3: OSD   F4: help   Esc: menu\n" +
         "Keyboard: W/S flap effort, A/D yaw, arrows pitch + roll";
