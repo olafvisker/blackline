@@ -46,6 +46,7 @@ public partial class DroneBody : RigidBody3D, ICameraTarget
     private bool? _lastArmSwitch;
     private bool? _lastAngleSwitch;
     private bool? _lastTurtleSwitch;
+    private bool? _lastAirmodeSwitch;
     private bool _wasArmed;
     private Vector3 _dragCenter;
     private readonly RandomNumberGenerator _random = new();
@@ -221,6 +222,11 @@ public partial class DroneBody : RigidBody3D, ICameraTarget
                 fc.ExitTurtle();
         }
         _lastTurtleSwitch = turtleSwitch;
+
+        bool? airmodeSwitch = Pilot?.AirmodeSwitch;
+        if (airmodeSwitch.HasValue && airmodeSwitch != _lastAirmodeSwitch)
+            fc.AirmodeEnabled = airmodeSwitch.Value;
+        _lastAirmodeSwitch = airmodeSwitch;
 
         bool? armSwitch = Pilot?.ArmSwitch;
         bool armPressed = Input.IsActionJustPressed("arm");

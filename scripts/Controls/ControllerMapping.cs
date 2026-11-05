@@ -42,6 +42,8 @@ public class ControllerMapping
     public AxisBinding ModeSwitch;
     /// <summary>Turtle mode (flip over after crash) switch.</summary>
     public AxisBinding TurtleSwitch;
+    /// <summary>Airmode switch (on = airmode), like Betaflight's AIR MODE on an aux channel.</summary>
+    public AxisBinding AirmodeSwitch;
 
     /// <summary>Mode 2 gamepad. Sticks report "up" as -1; the throttle uses only the upper half of the stick.</summary>
     public static ControllerMapping GamepadDefault() => new()
@@ -53,6 +55,7 @@ public class ControllerMapping
         ArmSwitch = AxisBinding.None,
         ModeSwitch = AxisBinding.None,
         TurtleSwitch = AxisBinding.None,
+        AirmodeSwitch = AxisBinding.None,
     };
 
     /// <summary>EdgeTX/OpenTX USB joystick, AETR order: CH1..CH7 = axes 0..6, arm CH5, angle CH6, turtle CH7.</summary>
@@ -65,6 +68,7 @@ public class ControllerMapping
         ArmSwitch = new(4, -1f, 1f),
         ModeSwitch = new(5, -1f, 1f),
         TurtleSwitch = new(6, -1f, 1f),
+        AirmodeSwitch = AxisBinding.None,
     };
 
     public static ControllerMapping Load(string deviceName)
@@ -82,6 +86,7 @@ public class ControllerMapping
             ArmSwitch = LoadBinding(file, deviceName, "arm"),
             ModeSwitch = LoadBinding(file, deviceName, "mode"),
             TurtleSwitch = LoadBinding(file, deviceName, "turtle"),
+            AirmodeSwitch = LoadBinding(file, deviceName, "airmode"),
         };
     }
 
@@ -96,6 +101,7 @@ public class ControllerMapping
         SaveBinding(file, deviceName, "arm", ArmSwitch);
         SaveBinding(file, deviceName, "mode", ModeSwitch);
         SaveBinding(file, deviceName, "turtle", TurtleSwitch);
+        SaveBinding(file, deviceName, "airmode", AirmodeSwitch);
         file.Save(SavePath);
     }
 

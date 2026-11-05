@@ -266,6 +266,7 @@ public partial class StickMonitor : Control
         DrawSwitch(font, new Vector2(x, 34), "ARM", Pilot.ArmSwitch);
         DrawSwitch(font, new Vector2(x, 74), "ANGLE MODE", Pilot.AngleSwitch);
         DrawSwitch(font, new Vector2(x, 114), "TURTLE", Pilot.TurtleSwitch);
+        DrawSwitch(font, new Vector2(x, 154), "AIRMODE", Pilot.AirmodeSwitch);
     }
 
     private void DrawGimbal(Vector2 origin, float side, float x, float y, string label)

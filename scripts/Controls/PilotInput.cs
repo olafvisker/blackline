@@ -41,6 +41,8 @@ public partial class PilotInput : Node
     public bool? AngleSwitch { get; private set; }
     /// <summary>Turtle mode switch, or null if no switch is mapped.</summary>
     public bool? TurtleSwitch { get; private set; }
+    /// <summary>Airmode switch, or null if no switch is mapped.</summary>
+    public bool? AirmodeSwitch { get; private set; }
 
     public int Device { get; private set; } = -1;
     public string DeviceName => Device >= 0 ? Input.GetJoyName(Device) : "Keyboard";
@@ -83,7 +85,7 @@ public partial class PilotInput : Node
         if (Suspended)
         {
             Sticks = default;
-            ArmSwitch = AngleSwitch = TurtleSwitch = null;
+            ArmSwitch = AngleSwitch = TurtleSwitch = AirmodeSwitch = null;
             return;
         }
 
@@ -91,7 +93,7 @@ public partial class PilotInput : Node
         {
             UpdateKeyboard((float)delta);
             Sticks = _keyboard;
-            ArmSwitch = AngleSwitch = TurtleSwitch = null;
+            ArmSwitch = AngleSwitch = TurtleSwitch = AirmodeSwitch = null;
             return;
         }
 
@@ -107,6 +109,7 @@ public partial class PilotInput : Node
         ArmSwitch = ReadSwitch(Mapping.ArmSwitch, raw);
         AngleSwitch = ReadSwitch(Mapping.ModeSwitch, raw);
         TurtleSwitch = ReadSwitch(Mapping.TurtleSwitch, raw);
+        AirmodeSwitch = ReadSwitch(Mapping.AirmodeSwitch, raw);
     }
 
     /// <summary>Current raw axis values of the active controller (shared buffer).</summary>

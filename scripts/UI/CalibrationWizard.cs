@@ -16,11 +16,11 @@ public partial class CalibrationWizard : PanelContainer
     private const float DetectThreshold = 0.6f;
     private const float HoldTime = 0.6f;
 
-    private enum Step { Rest, Throttle, Yaw, Pitch, Roll, ArmSwitch, ModeSwitch, TurtleSwitch, Done }
+    private enum Step { Rest, Throttle, Yaw, Pitch, Roll, ArmSwitch, ModeSwitch, TurtleSwitch, AirmodeSwitch, Done }
 
     private static readonly Dictionary<Step, string> Instructions = new()
     {
-        [Step.Rest] = "Center all sticks, throttle fully DOWN,\narm switch OFF, mode switch to ACRO, turtle OFF.\n\nPress ENTER when ready.",
+        [Step.Rest] = "Center all sticks, throttle fully DOWN,\narm switch OFF, mode switch to ACRO, turtle OFF, airmode OFF.\n\nPress ENTER when ready.",
         [Step.Throttle] = "Move THROTTLE fully UP and hold.",
         [Step.Yaw] = "Move YAW fully RIGHT and hold.",
         [Step.Pitch] = "Move PITCH fully FORWARD (stick up) and hold.",
@@ -28,6 +28,7 @@ public partial class CalibrationWizard : PanelContainer
         [Step.ArmSwitch] = "Flip your ARM switch ON.\n(ENTER = skip, arm with R / A button)",
         [Step.ModeSwitch] = "Flip your ANGLE mode switch ON.\n(ENTER = skip, toggle with M / B button)",
         [Step.TurtleSwitch] = "Flip your TURTLE mode switch ON.\n(ENTER = skip, toggle with T / L3 button)",
+        [Step.AirmodeSwitch] = "Flip your AIRMODE switch ON.\n(ENTER = skip, toggle with N / X button)",
         [Step.Done] = "Saved. Press ENTER to close.",
     };
 
@@ -86,6 +87,7 @@ public partial class CalibrationWizard : PanelContainer
             ArmSwitch = AxisBinding.None,
             ModeSwitch = AxisBinding.None,
             TurtleSwitch = AxisBinding.None,
+            AirmodeSwitch = AxisBinding.None,
         };
     }
 
@@ -108,9 +110,11 @@ public partial class CalibrationWizard : PanelContainer
                 }
                 break;
 
-            case Step.ArmSwitch or Step.ModeSwitch or Step.TurtleSwitch when accept:
+            case Step.ArmSwitch or Step.ModeSwitch or Step.TurtleSwitch or Step.AirmodeSwitch when accept:
                 _step++;
                 ResetDetection();
+                if (_step == Step.Done)
+                    Pilot.ApplyMapping(_mapping);
                 break;
 
             case Step.Done:
@@ -170,6 +174,7 @@ public partial class CalibrationWizard : PanelContainer
             case Step.ArmSwitch: _mapping.ArmSwitch = binding; break;
             case Step.ModeSwitch: _mapping.ModeSwitch = binding; break;
             case Step.TurtleSwitch: _mapping.TurtleSwitch = binding; break;
+            case Step.AirmodeSwitch: _mapping.AirmodeSwitch = binding; break;
         }
     }
 
