@@ -16,6 +16,9 @@ public partial class SettingsPage : MenuPage
         Toggle(this, "Fullscreen", () => UserSettings.Fullscreen, v => UserSettings.Fullscreen = v, Apply);
         Toggle(this, "VSync", () => UserSettings.VSync, v => UserSettings.VSync = v, Apply,
             "Off gives the lowest input latency; turn it on if you see tearing.");
+        Choice(this, "Frame rate limit", Array.ConvertAll(UserSettings.FpsLimits, f => f == 0 ? "Unlimited" : $"{f} fps"),
+            () => UserSettings.FpsLimitIndex, v => UserSettings.FpsLimitIndex = v, Apply,
+            "Caps GPU load. Unlimited can push the GPU to full power even in menus.");
         Choice(this, "Anti-aliasing (MSAA)", new[] { "Off", "2x", "4x", "8x" }, () => UserSettings.MsaaIndex, v => UserSettings.MsaaIndex = v, Apply);
         Choice(this, "Shadow quality", Array.ConvertAll(UserSettings.ShadowPresets, p => p.Name),
             () => UserSettings.ShadowQuality, v => UserSettings.ShadowQuality = v, Apply,

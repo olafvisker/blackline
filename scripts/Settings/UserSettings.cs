@@ -10,6 +10,9 @@ public static class UserSettings
     private const string Section = "settings";
 
     public static readonly int[] MsaaLevels = { 0, 2, 4, 8 };
+    /// <summary>Frame rate caps; 0 = unlimited. Uncapped, cheap scenes (menus) render thousands of
+    /// fps and drive the GPU at full power, which can trip marginal PSUs or overheat the card.</summary>
+    public static readonly int[] FpsLimits = { 60, 120, 144, 165, 240, 360, 0 };
 
     /// <summary>Sun shadow map size, edge filtering and how far shadows reach, per quality level.</summary>
     public record ShadowPreset(string Name, int AtlasSize, RenderingServer.ShadowQuality Filter, float MaxDistance);
@@ -24,6 +27,8 @@ public static class UserSettings
 
     public static bool Fullscreen { get; set; }
     public static bool VSync { get; set; }
+    /// <summary>Index into <see cref="FpsLimits"/>; default 240.</summary>
+    public static int FpsLimitIndex { get; set; } = 4;
     /// <summary>Index into <see cref="MsaaLevels"/>.</summary>
     public static int MsaaIndex { get; set; } = 1;
     /// <summary>0 low .. 3 ultra, see <see cref="ShadowPresets"/>.</summary>
@@ -62,6 +67,7 @@ public static class UserSettings
     {
         Fullscreen = false;
         VSync = false;
+        FpsLimitIndex = 4;
         MsaaIndex = 1;
         ShadowQuality = 2;
         MasterVolume = 1f;
@@ -78,6 +84,7 @@ public static class UserSettings
     {
         DisplayServer.WindowSetMode(Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
         DisplayServer.WindowSetVsyncMode(VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        Engine.MaxFps = FpsLimits[Mathf.Clamp(FpsLimitIndex, 0, FpsLimits.Length - 1)];
         root.Msaa3D = MsaaLevels[Mathf.Clamp(MsaaIndex, 0, MsaaLevels.Length - 1)] switch
         {
             2 => Viewport.Msaa.Msaa2X,
@@ -131,6 +138,7 @@ public static class UserSettings
 
         Fullscreen = (bool)file.GetValue(Section, "fullscreen", Fullscreen);
         VSync = (bool)file.GetValue(Section, "vsync", VSync);
+        FpsLimitIndex = (int)file.GetValue(Section, "fps_limit", FpsLimitIndex);
         MsaaIndex = (int)file.GetValue(Section, "msaa", MsaaIndex);
         ShadowQuality = (int)file.GetValue(Section, "shadows", ShadowQuality);
         MasterVolume = (float)file.GetValue(Section, "volume", MasterVolume);
@@ -150,6 +158,7 @@ public static class UserSettings
         var file = new ConfigFile();
         file.SetValue(Section, "fullscreen", Fullscreen);
         file.SetValue(Section, "vsync", VSync);
+        file.SetValue(Section, "fps_limit", FpsLimitIndex);
         file.SetValue(Section, "msaa", MsaaIndex);
         file.SetValue(Section, "shadows", ShadowQuality);
         file.SetValue(Section, "volume", MasterVolume);
