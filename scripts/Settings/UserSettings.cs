@@ -22,7 +22,7 @@ public static class UserSettings
         new("Low", 2048, RenderingServer.ShadowQuality.SoftLow, 200f),
         new("Medium", 4096, RenderingServer.ShadowQuality.SoftMedium, 350f),
         new("High", 8192, RenderingServer.ShadowQuality.SoftHigh, 500f),
-        new("Ultra", 16384, RenderingServer.ShadowQuality.SoftUltra, 800f),
+        new("Ultra", 8192, RenderingServer.ShadowQuality.SoftUltra, 800f),
     };
 
     public static bool Fullscreen { get; set; }

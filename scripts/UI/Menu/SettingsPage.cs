@@ -22,7 +22,7 @@ public partial class SettingsPage : MenuPage
         Choice(this, "Anti-aliasing (MSAA)", new[] { "Off", "2x", "4x", "8x" }, () => UserSettings.MsaaIndex, v => UserSettings.MsaaIndex = v, Apply);
         Choice(this, "Shadow quality", Array.ConvertAll(UserSettings.ShadowPresets, p => p.Name),
             () => UserSettings.ShadowQuality, v => UserSettings.ShadowQuality = v, Apply,
-            "Sharpness and reach of sun shadows. Ultra uses a 16k shadow map and shows shadows up to 800 m.");
+            "Sharpness and reach of sun shadows. Ultra uses the softest filter and shows shadows up to 800 m.");
 
         Heading(this, "FPV camera");
         Number(this, "Field of view", 60f, 150f, 1f, () => UserSettings.FpvFov, v => UserSettings.FpvFov = v, Apply, "°",
