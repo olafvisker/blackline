@@ -21,10 +21,13 @@ public partial class MotorAudio : AudioStreamPlayer3D
 {
     private const int SampleRate = 44100;
     private const int BuzzHarmonics = 16;
-    // Harmonics (and the commutation tone) fade out between these frequencies: keeps the full-throttle
+    // Harmonics fade out between these frequencies: keeps the full-throttle
     // sound as before and avoids aliasing, while low RPM gets the upper harmonics that make it audible.
     private const float HarmonicFadeStartHz = 7000f;
     private const float HarmonicFadeEndHz = 10000f;
+    // Small props hardly radiate their lowest tones: everything below this is rolled off (first order),
+    // so idle is a buzz instead of a deep drone. Full-throttle tones (1.7 kHz and up) are unaffected.
+    private const float RadiationCutoffHz = 350f;
     private const float BufferSeconds = 0.12f;
     private const int TargetBufferedFrames = (int)(0.05f * SampleRate);
     private const int PollMilliseconds = 4;
@@ -32,19 +35,17 @@ public partial class MotorAudio : AudioStreamPlayer3D
     // (gyro noise through the PID), which would be heard as vibrato.
     private const float SpeedSmoothingSeconds = 0.015f;
     private const float SpeedSmoothing = 1f / (SpeedSmoothingSeconds * SampleRate);
-    // Volume = IdleGain + speed^GainExponent: idle stays audible (about 30 dB under full throttle),
+    // Volume = IdleGain + speed^GainExponent: idle stays faintly audible,
     // yet every bit of throttle is heard. A flat floor hid all changes below ~25%; without one,
     // idle was about -40 dB, i.e. silent.
-    private const float IdleGain = 0.015f;
-    private const float GainExponent = 1.5f;
+    private const float IdleGain = 0.003f;
+    private const float GainExponent = 1.7f;
 
     [Export] public DroneBody Drone { get; set; }
     [Export(PropertyHint.Range, "0,1,0.01")] public float Loudness { get; set; } = 0.35f;
     /// <summary>Magnet pole pairs of the motor (12N14P = 7).</summary>
     [Export] public int PolePairs { get; set; } = 7;
     [Export(PropertyHint.Range, "0,1,0.01")] public float WhineLevel { get; set; } = 0.08f;
-    /// <summary>ESC commutation tone (6 steps per electrical turn): the high whine of an idling quad.</summary>
-    [Export(PropertyHint.Range, "0,1,0.01")] public float CommutationLevel { get; set; } = 0.08f;
     [Export(PropertyHint.Range, "0,1,0.01")] public float AirLevel { get; set; } = 0.35f;
     /// <summary>Shaft-rate rumble from prop imbalance; big props have more.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float RumbleLevel { get; set; } = 0.12f;
@@ -72,6 +73,14 @@ public partial class MotorAudio : AudioStreamPlayer3D
     private float _outputLowPass;
     private float[] _load;
     private float[] _harmonicWeights = new float[BuzzHarmonics];
+    // No two real motors are matched: each sounds slightly detuned and its RPM wanders a little, so the
+    // four beat against each other instead of merging into one static tone (most audible at idle).
+    private static readonly float[] Detune = { -0.012f, 0.004f, -0.003f, 0.010f };
+    private const float WanderDepth = 0.008f;
+    private const float WanderSeconds = 0.35f;
+    private const float WanderSmoothing = 1f / (WanderSeconds * SampleRate);
+    private float[] _wander;
+    private float[] _wanderTarget;
     private float _rotation;
     // Written on the main thread (engine API), read by the audio thread.
     private volatile float _rotationTarget;
@@ -130,7 +139,13 @@ public partial class MotorAudio : AudioStreamPlayer3D
             _whinePhase = new double[motors.Length];
             _speed = new float[motors.Length];
             _load = new float[motors.Length];
+            _wander = new float[motors.Length];
+            _wanderTarget = new float[motors.Length];
         }
+        // Pick a new wander target now and then (on average every WanderSeconds).
+        for (int m = 0; m < motors.Length; m++)
+            if (_random.NextDouble() < (double)frames / (WanderSeconds * SampleRate))
+                _wanderTarget[m] = (float)(_random.NextDouble() * 2.0 - 1.0) * WanderDepth;
         // Spin-up rate as a fraction of the fastest possible (full step through the motor lag).
         float maxRate = Drone.Config.MaxOmega / Drone.Config.SpinUpTime;
         var targetLoad = new float[motors.Length];
@@ -164,20 +179,20 @@ public partial class MotorAudio : AudioStreamPlayer3D
                 if (speed < 0.005f)
                     continue;
 
-                double rps = speed * maxRps;
+                _wander[m] += (_wanderTarget[m] - _wander[m]) * WanderSmoothing;
+                double rps = speed * maxRps * (1f + Detune[m % Detune.Length] + _wander[m]);
                 _bladePhase[m] = (_bladePhase[m] + rps * blades / SampleRate) % blades;
                 _whinePhase[m] = (_whinePhase[m] + rps * PolePairs / SampleRate) % 1.0;
 
                 float bladeAngle = (float)_bladePhase[m] * Mathf.Tau; // goes through `blades` cycles per turn
                 float shaftAngle = bladeAngle / blades;
                 float bladeHz = (float)rps * blades;
-                float electricalHz = (float)rps * PolePairs;
 
                 // Saw-like buzz. Load and rotation make it brighter (stronger upper harmonics = harsher,
-                // raspier); low RPM is a bit brighter too, as a real idle sounds buzzy rather than a deep hum.
-                float rolloff = Mathf.Max(0.35f, HarmonicRolloff - 0.35f - 0.15f * speed - 0.35f * load - 0.3f * rotation);
+                // raspier). Low RPM fades its harmonics fast: idle is a smooth whirr, not a grinding buzz.
+                float rolloff = Mathf.Max(0.35f, HarmonicRolloff + 0.4f - 0.9f * speed - 0.35f * load - 0.3f * rotation);
                 for (int k = 1; k <= BuzzHarmonics; k++)
-                    _harmonicWeights[k - 1] = HarmonicFade(bladeHz * k) / Mathf.Pow(k, rolloff);
+                    _harmonicWeights[k - 1] = Radiation(bladeHz * k) * HarmonicFade(bladeHz * k) / Mathf.Pow(k, rolloff);
                 // sin(k x) by the Chebyshev recurrence: one Sin/Cos per sample instead of one per harmonic.
                 float sin1 = Mathf.Sin(bladeAngle), twoCos = 2f * Mathf.Cos(bladeAngle);
                 float sinPrev = 0f, sinK = sin1, buzz = 0f;
@@ -189,17 +204,17 @@ public partial class MotorAudio : AudioStreamPlayer3D
                     sinK = next;
                 }
 
-                float rumble = RumbleLevel * Mathf.Sin(shaftAngle);
+                float rumble = RumbleLevel * Radiation(bladeHz / blades) * Mathf.Sin(shaftAngle);
                 float whinePhase = (float)_whinePhase[m] * Mathf.Tau;
-                float whine = WhineLevel * (1f + 2f * load) * Mathf.Sin(whinePhase);
-                float commutation = CommutationLevel * HarmonicFade(electricalHz * 6f) * Mathf.Sin(whinePhase * 6f);
+                float whine = WhineLevel * Radiation((float)rps * PolePairs) * (1f + 2f * load) * Mathf.Sin(whinePhase);
+
 
                 // A motor at idle still spins a prop and is clearly audible (airmode with throttle cut keeps
                 // the motors at idle in the air), and the volume keeps rising with every bit of throttle.
                 // The idle part fades in over the lowest speeds, so a spin-down after disarm fades out.
                 float idlePart = IdleGain * Mathf.SmoothStep(0.005f, 0.04f, speed);
                 float gain = (idlePart + Mathf.Pow(speed, GainExponent)) * (1f + 0.6f * load + 0.25f * rotation);
-                sample += (buzz * 0.5f + rumble + whine + commutation) * gain;
+                sample += (buzz * 0.5f + rumble + whine) * gain;
             }
 
             sample += AirNoise(averageSpeed, blades * averageSpeed * maxRps) * (1f + 1.5f * rotation);
@@ -210,6 +225,9 @@ public partial class MotorAudio : AudioStreamPlayer3D
             _playback.PushFrame(new Vector2(value, value));
         }
     }
+
+    /// <summary>First-order high-pass response: how well the prop radiates a tone of this frequency.</summary>
+    private static float Radiation(float hz) => hz / Mathf.Sqrt(hz * hz + RadiationCutoffHz * RadiationCutoffHz);
 
     private static float HarmonicFade(float hz) => 1f - Mathf.SmoothStep(HarmonicFadeStartHz, HarmonicFadeEndHz, hz);
 
