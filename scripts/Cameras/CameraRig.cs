@@ -103,9 +103,32 @@ public partial class CameraRig : Camera3D
         }
     }
 
+    /// <summary>Narrowest aspect ratio that still gets the full horizontal field of view.</summary>
+    private const float ReferenceAspect = 16f / 9f;
+
+    /// <summary>
+    /// The field of view settings are horizontal. On normal and wide screens that is kept as is; on screens
+    /// narrower than 16:9 (a thin or portrait window) the vertical view of a 16:9 screen is kept instead and
+    /// the sides crop - holding the horizontal angle there would blow the vertical one up to absurd values.
+    /// </summary>
+    private void SetHorizontalFov(float degrees)
+    {
+        Vector2 size = GetViewport().GetVisibleRect().Size;
+        float aspect = size.Y > 0f ? size.X / size.Y : ReferenceAspect;
+        if (aspect >= ReferenceAspect)
+        {
+            KeepAspect = KeepAspectEnum.Width;
+            Fov = degrees;
+            return;
+        }
+        KeepAspect = KeepAspectEnum.Height;
+        float halfTan = Mathf.Tan(Mathf.DegToRad(Mathf.Min(degrees, 170f)) * 0.5f) / ReferenceAspect;
+        Fov = Mathf.RadToDeg(2f * Mathf.Atan(halfTan));
+    }
+
     private void UpdateFpv()
     {
-        Fov = FpvFov;
+        SetHorizontalFov(FpvFov);
         Transform3D drone = _drone.GlobalTransform;
         Basis tilt = new(Vector3.Right, Mathf.DegToRad(FpvTilt));
         GlobalTransform = new Transform3D(drone.Basis * tilt, drone * _drone.CameraMount);
@@ -113,7 +136,7 @@ public partial class CameraRig : Camera3D
 
     private void UpdateChase(float delta)
     {
-        Fov = ChaseFov + _drone.FovKick;
+        SetHorizontalFov(ChaseFov + _drone.FovKick);
         // Follow the drone's heading; keep the last one while it points straight up or down.
         Vector3 forward = -_drone.GlobalBasis.Z with { Y = 0f };
         if (forward.LengthSquared() > 0.01f)
@@ -128,7 +151,7 @@ public partial class CameraRig : Camera3D
 
     private void UpdateLineOfSight()
     {
-        Fov = LineOfSightFov;
+        SetHorizontalFov(LineOfSightFov);
         GlobalPosition = _pilotPosition;
         if (!_pilotPosition.IsEqualApprox(_drone.GlobalPosition))
             LookAt(_drone.GlobalPosition, Vector3.Up);

@@ -28,6 +28,8 @@ public partial class MotorAudio : AudioStreamPlayer3D
     // (gyro noise through the PID), which would be heard as vibrato.
     private const float SpeedSmoothingSeconds = 0.015f;
     private const float SpeedSmoothing = 1f / (SpeedSmoothingSeconds * SampleRate);
+    // Minimum gain per motor (the old speed^1.5 curve gave about -40 dB at idle, i.e. silence).
+    private const float IdleGain = 0.13f;
 
     [Export] public DroneBody Drone { get; set; }
     [Export(PropertyHint.Range, "0,1,0.01")] public float Loudness { get; set; } = 0.35f;
@@ -169,7 +171,12 @@ public partial class MotorAudio : AudioStreamPlayer3D
                 float rumble = RumbleLevel * Mathf.Sin(shaftAngle);
                 float whine = WhineLevel * (1f + 2f * load) * Mathf.Sin((float)_whinePhase[m] * Mathf.Tau);
 
-                float gain = speed * Mathf.Sqrt(speed) * (1f + 0.6f * load + 0.25f * rotation);
+                // Floor at idle: a motor at idle still spins a prop and makes an audible whine/buzz,
+                // and with airmode and throttle cut the motors sit at idle while the drone is in the air.
+                // The floor fades in over the lowest speeds (below idle), so a spin-down after disarm
+                // fades out instead of cutting off at the skip threshold above.
+                float idleFloor = IdleGain * Mathf.SmoothStep(0.005f, 0.04f, speed);
+                float gain = Mathf.Max(speed * Mathf.Sqrt(speed), idleFloor) * (1f + 0.6f * load + 0.25f * rotation);
                 sample += (buzz * 0.5f + rumble + whine) * gain;
             }
 
