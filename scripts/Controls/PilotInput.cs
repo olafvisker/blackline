@@ -23,9 +23,6 @@ public partial class PilotInput : Node
 {
     public const int AxisCount = 8;
 
-    // Switches count as "on" only near their full position, so unassigned
-    // channels resting at mid-travel never read as on.
-    private const float SwitchOnThreshold = 0.75f;
     private const float KeyboardThrottleSpeed = 0.6f;
     private const float KeyboardStickSpeed = 6f;
     private static readonly string[] RadioNameHints =
@@ -55,6 +52,14 @@ public partial class PilotInput : Node
     public bool Suspended { get; set; }
 
     private readonly float[] _raw = new float[AxisCount];
+    // Arm, angle, turtle, airmode: latch state for button bindings.
+    private readonly SwitchState[] _switchStates = { new(), new(), new(), new() };
+
+    private sealed class SwitchState
+    {
+        public bool On;
+        public bool WasInPosition;
+    }
     private Sticks _keyboard;
 
     /// <summary>Raised after a controller mapping was saved, so every PilotInput (game and menu) reloads it.</summary>
@@ -106,10 +111,10 @@ public partial class PilotInput : Node
             Pitch = ApplyDeadband(Mapping.Pitch.Read(raw), deadband),
             Roll = ApplyDeadband(Mapping.Roll.Read(raw), deadband),
         };
-        ArmSwitch = ReadSwitch(Mapping.ArmSwitch, raw);
-        AngleSwitch = ReadSwitch(Mapping.ModeSwitch, raw);
-        TurtleSwitch = ReadSwitch(Mapping.TurtleSwitch, raw);
-        AirmodeSwitch = ReadSwitch(Mapping.AirmodeSwitch, raw);
+        ArmSwitch = ReadSwitch(Mapping.ArmSwitch, raw, _switchStates[0]);
+        AngleSwitch = ReadSwitch(Mapping.ModeSwitch, raw, _switchStates[1]);
+        TurtleSwitch = ReadSwitch(Mapping.TurtleSwitch, raw, _switchStates[2]);
+        AirmodeSwitch = ReadSwitch(Mapping.AirmodeSwitch, raw, _switchStates[3]);
     }
 
     /// <summary>Current raw axis values of the active controller (shared buffer).</summary>
@@ -124,6 +129,7 @@ public partial class PilotInput : Node
     public void ApplyMapping(ControllerMapping mapping)
     {
         Mapping = mapping;
+        ResetSwitchStates();
         if (!UsingKeyboard)
         {
             mapping.Save(DeviceName);
@@ -155,12 +161,30 @@ public partial class PilotInput : Node
 
         Mapping = UsingKeyboard ? null : ControllerMapping.Load(DeviceName);
         IsCalibrated = Mapping != null;
+        ResetSwitchStates();
         if (!UsingKeyboard)
             Mapping ??= IsRadio ? ControllerMapping.RadioDefault() : ControllerMapping.GamepadDefault();
     }
 
-    private static bool? ReadSwitch(AxisBinding binding, float[] raw) =>
-        binding.IsBound ? binding.Read(raw) > SwitchOnThreshold : null;
+    /// <summary>A switch is on while in its position; a button toggles on every press.</summary>
+    private static bool? ReadSwitch(SwitchBinding binding, float[] raw, SwitchState state)
+    {
+        if (!binding.IsBound)
+            return null;
+        bool inPosition = binding.InPosition(raw);
+        if (!binding.Button)
+            state.On = inPosition;
+        else if (inPosition && !state.WasInPosition)
+            state.On = !state.On;
+        state.WasInPosition = inPosition;
+        return state.On;
+    }
+
+    private void ResetSwitchStates()
+    {
+        foreach (SwitchState state in _switchStates)
+            state.On = state.WasInPosition = false;
+    }
 
     private static bool LooksLikeRadio(string name)
     {
