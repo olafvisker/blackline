@@ -42,6 +42,8 @@ public partial class FlightTest : Node3D
         await ThrottleChop();
         await ChopWobble();
         await DisarmDrop();
+        await FreeFall(disarm: false);
+        await FreeFall(disarm: true);
         await Coast();
         await Landing(airmode: true);
         await Landing(airmode: false);
@@ -155,6 +157,27 @@ public partial class FlightTest : Node3D
         }
         Vector3 f = -_drone.GlobalBasis.Z;
         GD.Print($"SPEED  level top speed {speed * 3.6f:0}km/h  pitch {Mathf.RadToDeg(Mathf.Asin(-f.Y)):0}deg  vy {_drone.LinearVelocity.Y:0.0}m/s  {_drone.Battery.Voltage:0.0}V");
+    }
+
+    /// <summary>Long fall from hover: how fast speed builds and where it levels off (terminal velocity).</summary>
+    private async Task FreeFall(bool disarm)
+    {
+        Launch(FlightMode.Acro);
+        _drone.GlobalPosition = new Vector3(0f, 400f, 0f);
+        await Hold(new Sticks { Throttle = 0.35f }, 0.1f);
+        await Hold(new Sticks { Throttle = _hoverThrottle }, 0.5f);
+        if (disarm)
+            _drone.FlightController.Disarm();
+        string r = disarm ? "FALL   disarmed:      " : "FALL   zero throttle: ";
+        float t = 0f;
+        foreach (float time in new[] { 0.5f, 1f, 2f, 3f, 4f, 6f, 8f })
+        {
+            await Hold(new Sticks(), time - t);
+            t = time;
+            r += $"  {time}s {-_drone.LinearVelocity.Y:0.0}";
+        }
+        r += " m/s";
+        GD.Print(r);
     }
 
     private async Task ThrottleChop()
