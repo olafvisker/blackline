@@ -1,4 +1,5 @@
 using System;
+using Blackline.Audio;
 using Godot;
 
 namespace Blackline.Creatures;
@@ -24,6 +25,8 @@ public partial class BirdAudio : AudioStreamPlayer
     {
         Stream = new AudioStreamGenerator { MixRate = SampleRate, BufferLength = 0.1f };
         VolumeDb = -4f;
+        AudioBuses.Ensure();
+        Bus = AudioBuses.World;
         Play();
         _playback = (AudioStreamGeneratorPlayback)GetStreamPlayback();
     }

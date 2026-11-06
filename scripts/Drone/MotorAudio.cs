@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using Blackline.Audio;
 using Godot;
 
 namespace Blackline.Drone;
@@ -13,6 +14,8 @@ namespace Blackline.Drone;
 /// - load: a motor that is spinning up draws a current spike and the props bite harder, so it gets
 ///   louder and brighter for a moment (the "brap" of a flip), and while the quad rotates the blades
 ///   cut through crossflow and their own wash, which adds rasp and air noise.
+/// - rasp: real blades never shed the same vortex twice, so every blade pass is a little louder or softer
+///   than the last (rough amplitude jitter) and each pass sheds a short burst of turbulence.
 /// Four motors at slightly different RPM beat against each other like a real quad.
 /// The audio is generated on its own thread so a slow frame can never starve the buffer and cut the sound.
 /// </summary>
@@ -35,10 +38,11 @@ public partial class MotorAudio : AudioStreamPlayer3D
     // (gyro noise through the PID), which would be heard as vibrato.
     private const float SpeedSmoothingSeconds = 0.015f;
     private const float SpeedSmoothing = 1f / (SpeedSmoothingSeconds * SampleRate);
-    // Volume = IdleGain + speed^GainExponent: idle stays faintly audible,
-    // yet every bit of throttle is heard. A flat floor hid all changes below ~25%; without one,
-    // idle was about -40 dB, i.e. silent.
-    private const float IdleGain = 0.003f;
+    // Volume = IdleGain + speed^GainExponent: a spinning motor has a clear floor, yet every bit of
+    // throttle is still heard on top of it (a flat floor hid all changes below ~25%). The floor puts
+    // idle (~5.5% motor speed, zero throttle in airmode) at the loudness that ~17% speed (about 12%
+    // throttle) had without it: idle props in the air are plainly audible on a real quad.
+    private const float IdleGain = 0.042f;
     private const float GainExponent = 1.7f;
 
     [Export] public DroneBody Drone { get; set; }
@@ -55,6 +59,14 @@ public partial class MotorAudio : AudioStreamPlayer3D
     [Export(PropertyHint.Range, "0,3,0.05")] public float LoadLevel { get; set; } = 1.2f;
     /// <summary>How much body rotation (rolls, flips, yaw spins) adds rasp and air noise.</summary>
     [Export(PropertyHint.Range, "0,3,0.05")] public float RotationLevel { get; set; } = 1f;
+    /// <summary>Blade-to-blade roughness: amplitude jitter plus turbulence bursts on every blade pass.</summary>
+    [Export(PropertyHint.Range, "0,1,0.01")] public float RaspLevel { get; set; } = 0.12f;
+
+    // Bandwidth of the amplitude jitter (Hz): wide enough to sound rough, not wobbly.
+    private const float RoughnessHz = 700f;
+    private static readonly float RoughnessSmoothing = 1f - Mathf.Exp(-Mathf.Tau * RoughnessHz / SampleRate);
+    // One-pole low-passed uniform noise has this standard deviation; used to normalise the jitter.
+    private static readonly float RoughnessStd = Mathf.Sqrt(RoughnessSmoothing / (2f - RoughnessSmoothing) / 3f);
 
     // Body rotation rate (rad/s) at which the rotation effect is at full strength (~860 deg/s).
     private const float FullRotationRate = 15f;
@@ -80,6 +92,7 @@ public partial class MotorAudio : AudioStreamPlayer3D
     private const float WanderSeconds = 0.35f;
     private const float WanderSmoothing = 1f / (WanderSeconds * SampleRate);
     private float[] _wander;
+    private float[] _roughness;
     private float[] _wanderTarget;
     private float _rotation;
     // Written on the main thread (engine API), read by the audio thread.
@@ -88,6 +101,9 @@ public partial class MotorAudio : AudioStreamPlayer3D
     public override void _Ready()
     {
         Drone ??= GetParent<DroneBody>();
+        AudioBuses.Ensure();
+        Bus = AudioBuses.World;
+        AddToGroup(Acoustics.SourceGroup);
         Stream = new AudioStreamGenerator { MixRate = SampleRate, BufferLength = BufferSeconds };
         UnitSize = 8f;
         // No Doppler: the listener usually rides on the drone, and velocity jitter would warble the pitch.
@@ -141,6 +157,7 @@ public partial class MotorAudio : AudioStreamPlayer3D
             _load = new float[motors.Length];
             _wander = new float[motors.Length];
             _wanderTarget = new float[motors.Length];
+            _roughness = new float[motors.Length];
         }
         // Pick a new wander target now and then (on average every WanderSeconds).
         for (int m = 0; m < motors.Length; m++)
@@ -214,7 +231,15 @@ public partial class MotorAudio : AudioStreamPlayer3D
                 // The idle part fades in over the lowest speeds, so a spin-down after disarm fades out.
                 float idlePart = IdleGain * Mathf.SmoothStep(0.005f, 0.04f, speed);
                 float gain = (idlePart + Mathf.Pow(speed, GainExponent)) * (1f + 0.6f * load + 0.25f * rotation);
-                sample += (buzz * 0.5f + rumble + whine) * gain;
+
+                // Rasp: grows with RPM, load and rotation, but stays a texture under the tone.
+                float rasp = RaspLevel * (0.4f + 0.6f * speed + 0.5f * load + 0.5f * rotation);
+                _roughness[m] += (Uniform() - _roughness[m]) * RoughnessSmoothing;
+                float jitter = 1f + rasp * _roughness[m] / RoughnessStd;
+                float pulse = 0.5f + 0.5f * Mathf.Cos(bladeAngle);
+                float turbulence = rasp * 1.2f * pulse * pulse * pulse * Uniform();
+
+                sample += (buzz * 0.5f * jitter + rumble + whine + turbulence) * gain;
             }
 
             sample += AirNoise(averageSpeed, blades * averageSpeed * maxRps) * (1f + 1.5f * rotation);
@@ -246,6 +271,8 @@ public partial class MotorAudio : AudioStreamPlayer3D
         float wash = 1f + Drone.PropWash * 4f;
         return _bandPass * AirLevel * speed * speed * wash * 3f;
     }
+
+    private float Uniform() => (float)_random.NextDouble() * 2f - 1f;
 
     /// <summary>Standard normal random number (Box-Muller).</summary>
     private float Gauss()
