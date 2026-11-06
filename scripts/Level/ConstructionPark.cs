@@ -113,9 +113,10 @@ public partial class ConstructionPark : LevelBuilder
         if (roll < 0.12f) HouseCluster(center);
         else if (roll < 0.23f) RuinCluster(center);
         else if (roll < 0.31f) ContainerYard(center, yaw);
-        else if (roll < 0.62f) TowerSite(center, yaw, ring);
-        else if (roll < 0.76f) Warehouse(center, yaw);
-        else if (roll < 0.89f) ParkingDeck(center, yaw);
+        else if (roll < 0.57f) TowerSite(center, yaw, ring);
+        else if (roll < 0.68f) Warehouse(center, yaw);
+        else if (roll < 0.80f) Hall(center, yaw);
+        else if (roll < 0.90f) ParkingDeck(center, yaw);
         else MixedSite(center, yaw);
     }
 
@@ -190,7 +191,9 @@ public partial class ConstructionPark : LevelBuilder
         SiteFence(center, yaw);
         Style style = NewStyle();
         int nx = Rng.RandiRange(6, 8), nz = Rng.RandiRange(6, 8);
-        int podium = Rng.RandiRange(1, 2);
+        // Some podiums get an atrium: a void through the floors in between makes a 2-3 storey hall.
+        bool atrium = Rng.Randf() < 0.45f;
+        int podium = atrium ? Rng.RandiRange(2, 3) : Rng.RandiRange(1, 2);
         int tx = Rng.RandiRange(3, nx - 2), tz = Rng.RandiRange(3, nz - 2);
         // Outer rings get the high-rises: up to ~20 storeys (80 m) on the edge of the park.
         int floors = podium + Rng.RandiRange(5, 9) + Rng.RandiRange(0, ring * 2);
@@ -226,6 +229,8 @@ public partial class ConstructionPark : LevelBuilder
                 mask = Full(nx, nz);
                 if (s == podium)
                     CutHoles(mask, Rng.RandiRange(1, 3), 2);
+                else if (atrium)
+                    CutVoid(mask, 0, 0, nx, nz);
             }
             else
             {
@@ -233,7 +238,11 @@ public partial class ConstructionPark : LevelBuilder
                 for (int i = 0; i < nx; i++)
                 for (int k = 0; k < nz; k++)
                     mask[i, k] = InBlock(b, i, k) && (s < floors || i < built);
-                if (Rng.Randf() < 0.4f)
+                // Now and then a double-height floor: the slab between two storeys of a block
+                // is cut back to a gallery.
+                if (s > b.From && s < b.To && s < floors - 1 && Rng.Randf() < 0.18f)
+                    CutVoid(mask, b.X, b.Z, tx, tz);
+                else if (Rng.Randf() < 0.4f)
                     CutHoles(mask, 1, 1);
             }
             mask[shaftX, shaftZ] = false;
@@ -242,7 +251,7 @@ public partial class ConstructionPark : LevelBuilder
             Slab(SlabMat, s * Storey + SlabThickness, mask);
         }
 
-        Columns(nx, nz, 0f, podium * Storey + SlabThickness - 0.01f, 2);
+        Columns(nx, nz, 0f, podium * Storey + SlabThickness - 0.01f, atrium ? 3 : 2);
         for (int n = 0; n < blocks.Count; n++)
         {
             var b = blocks[n];
@@ -264,7 +273,8 @@ public partial class ConstructionPark : LevelBuilder
             for (int s = 0; s < podium; s++)
                 WallRing(style.Facade, s, nx, nz, s == 0 ? 0.3f : 0.05f, 0.45f, 0.15f);
         FacadeDetails(style, nx, nz, 0, podium);
-        Partition(style.Facade, Rng.RandiRange(0, podium - 1), nx, nz);
+        if (!atrium)
+            Partition(style.Facade, Rng.RandiRange(0, podium - 1), nx, nz);
         bool striped = false;
         foreach (var b in blocks)
         {
@@ -375,7 +385,15 @@ public partial class ConstructionPark : LevelBuilder
         CutHoles(roof, 1, 3);
         float roofTop = rows * Storey + SlabThickness;
         Slab(SlabMat, roofTop, roof);
-        Columns(nx, nz, 0f, roofTop - 0.01f, 3);
+        // Some warehouses are one clear span on trusses; the others have a column grid and a mezzanine.
+        bool clearSpan = Rng.Randf() < 0.4f;
+        if (clearSpan)
+        {
+            Columns(nx, nz, 0f, roofTop - 0.01f, 1000);
+            RoofTrusses(style, nx, nz, roofTop);
+        }
+        else
+            Columns(nx, nz, 0f, roofTop - 0.01f, 3);
         // Roof monitors: raised strips you can fly under.
         for (int k = 1; k < nz - 1; k += 3)
         {
@@ -384,12 +402,17 @@ public partial class ConstructionPark : LevelBuilder
                 Box(style.Frame, new Vector3(x, roofTop + 1f, (k + 0.5f) * Cell), new Vector3(0.2f, 2f, 3f));
         }
 
-        bool[,] mezzanine = new bool[nx, nz];
-        for (int i = 0; i < nx; i++)
-            mezzanine[i, 0] = mezzanine[i, 1] = true;
-        Slab(SlabMat, Storey + SlabThickness, mezzanine);
-        Piece("ladder1", Steel, new Vector3(Cell * 2f, SlabThickness, Cell * 2f + 0.7f), 0f);
-        ContainerStacks(new Vector3(Cell * 3f, SlabThickness, Cell * 3.5f), 2, 2);
+        if (!clearSpan)
+        {
+            bool[,] mezzanine = new bool[nx, nz];
+            for (int i = 0; i < nx; i++)
+                mezzanine[i, 0] = mezzanine[i, 1] = true;
+            Slab(SlabMat, Storey + SlabThickness, mezzanine);
+            Piece("ladder1", Steel, new Vector3(Cell * 2f, SlabThickness, Cell * 2f + 0.7f), 0f);
+            ContainerStacks(new Vector3(Cell * 3f, SlabThickness, Cell * 3.5f), 2, 2);
+        }
+        else
+            ContainerStacks(new Vector3(nx * Cell - 7.5f, SlabThickness, Cell * 1.5f), Rng.RandiRange(1, 2), 2);
         FacadeDetails(style, nx, nz, 0, rows, 0, 0, 0.5f);
         Register(0f, 0f, nx * Cell, nz * Cell, roofTop + 2.5f, new[] { rows });
         // Supergraphic: a big diagonal slash across the front wall.
@@ -397,6 +420,133 @@ public partial class ConstructionPark : LevelBuilder
         if (Rng.Randf() < 0.6f)
             Billboard(style, new Vector3(nx * Cell * 0.5f, roofTop, 1f), 0f);
     }
+
+    /// <summary>
+    /// Big open hall (hangar / assembly shed): up to 40 x 40 m and 16-20 m high with no columns inside.
+    /// Steel roof trusses carry the span; huge gates on two sides let you fly straight through.
+    /// Inside: a gantry crane, a gallery along one wall and a few stacks near the walls, the middle stays open.
+    /// </summary>
+    private void Hall(Vector3 center, float yaw)
+    {
+        Pad(center, _plaza);
+        Style style = NewStyle();
+        int nx = Rng.RandiRange(8, 10), nz = Rng.RandiRange(8, 10), rows = Rng.RandiRange(4, 5);
+        float width = nx * Cell, depth = nz * Cell;
+        SetFrame(center, yaw, width, depth);
+        Slab(SlabMat, SlabThickness, Full(nx, nz), 0.6f);
+
+        // Gates: 3 cells wide and 3 storeys high in the middle of the front and back walls,
+        // sometimes a smaller one on a side wall.
+        int gate = nx / 2 - 1;
+        const int gateRows = 3;
+        int sideGate = Rng.Randf() < 0.6f ? nz / 2 : -1;
+        foreach ((Vector3 pos, float rot) in PerimeterEdges(nx, nz))
+        {
+            bool frontOrBack = rot is 0f or 180f;
+            int cell = (int)((frontOrBack ? pos.X : pos.Z) / Cell);
+            bool inGate = frontOrBack && cell >= gate && cell < gate + 3;
+            bool inSideGate = !frontOrBack && rot == 90f && (cell == sideGate || cell == sideGate - 1);
+            for (int r = 0; r < rows; r++)
+            {
+                if ((inGate && r < gateRows) || (inSideGate && r < 2))
+                    continue;
+                string piece = r == rows - 1 ? (Rng.Randf() < 0.7f ? "wall window" : "wall") : r == rows - 2 && Rng.Randf() < 0.25f ? "wall window1" : "wall";
+                Piece(piece, style.Facade, pos + Vector3.Up * (r * Storey + SlabThickness - 0.02f), rot, piece == "wall");
+            }
+        }
+        // Painted gate frames.
+        foreach (float z in new[] { -0.6f, depth + 0.6f })
+        {
+            Box(style.Accent, new Vector3((gate + 1.5f) * Cell, gateRows * Storey + SlabThickness - 0.3f, z), new Vector3(3f * Cell + 1f, 0.6f, 0.3f));
+            foreach (float x in new[] { gate * Cell, (gate + 3) * Cell })
+                Box(style.Accent, new Vector3(x, gateRows * Storey * 0.5f, z), new Vector3(0.6f, gateRows * Storey, 0.3f));
+        }
+
+        float roofTop = rows * Storey + SlabThickness;
+        bool[,] roof = Full(nx, nz);
+        for (int i = 2; i < nx - 2; i += 3)
+            roof[i, nz / 2] = roof[i, nz / 2 - 1] = false; // skylight strip
+        Slab(SlabMat, roofTop, roof);
+        // Only the corners and the truss bearings have columns: the floor is one clear span.
+        Columns(nx, nz, 0f, roofTop - 0.01f, 1000);
+
+        RoofTrusses(style, nx, nz, roofTop);
+
+        // Gantry crane: rails on brackets along the long walls, one bridge with a hanging hook.
+        float railY = (rows - 1) * Storey;
+        foreach (float z in new[] { 1.1f, depth - 1.1f })
+            Box(style.Accent, new Vector3(width * 0.5f, railY, z), new Vector3(width - 1.5f, 0.6f, 0.5f));
+        float bridgeX = Rng.RandfRange(0.25f, 0.75f) * width;
+        Box(style.Accent, new Vector3(bridgeX, railY + 0.7f, depth * 0.5f), new Vector3(1.2f, 0.9f, depth - 2.2f));
+        float hookZ = Rng.RandfRange(0.3f, 0.7f) * depth, drop = Rng.RandfRange(4f, 8f);
+        Box(Black, new Vector3(bridgeX, railY + 0.2f - drop * 0.5f, hookZ), new Vector3(0.08f, drop, 0.08f), null, false);
+        Box(Steel, new Vector3(bridgeX, railY - drop, hookZ), new Vector3(0.9f, 0.7f, 0.5f));
+
+        // Gallery along the back wall, two storeys up (it crosses the back gate: fly under or over it).
+        bool[,] gallery = new bool[nx, nz];
+        for (int i = 0; i < nx; i++)
+            gallery[i, nz - 1] = true;
+        float galleryTop = 2 * Storey + SlabThickness;
+        Slab(SlabMat, galleryTop, gallery);
+        for (int i = 0; i < nx; i++)
+            if (i < gate || i >= gate + 3)
+                Box(Steel, new Vector3((i + 0.5f) * Cell, galleryTop + 0.5f, depth - Cell), new Vector3(Cell, 1f, 0.08f));
+
+        // Stuff along the side walls; the middle of the floor stays open.
+        ContainerStacks(new Vector3(width - 7.5f, SlabThickness, Cell * 1.5f), Rng.RandiRange(1, 3), 2);
+        for (int n = Rng.RandiRange(1, 3); n > 0; n--)
+            Planks(new Vector3(Rng.RandfRange(3f, 6f), SlabThickness, Rng.RandfRange(Cell * 2f, depth - Cell * 2.5f)), 90f + Rng.RandfRange(-10f, 10f));
+
+        Register(0f, 0f, width, depth, roofTop + 1f, new[] { rows });
+        // Supergraphic slash on the side wall without a gate.
+        Box(style.Accent, new Vector3(width + 0.56f, rows * Storey * 0.5f, depth * 0.4f), new Vector3(0.06f, rows * Storey * 1.02f, 2.4f), new Basis(Vector3.Right, Mathf.DegToRad(28f)), false);
+        if (Rng.Randf() < 0.5f)
+            Billboard(style, new Vector3(width * 0.5f, roofTop, depth - 1f), 180f);
+    }
+
+    /// <summary>
+    /// Steel trusses under a roof slab, across Z every 2 cells (chords, posts, diagonals), each resting
+    /// on columns in the walls: they carry a clear span, so the floor below needs no columns.
+    /// </summary>
+    private void RoofTrusses(Style style, int nx, int nz, float roofTop)
+    {
+        const float trussDepth = 2.4f;
+        float depth = nz * Cell;
+        float chordTop = roofTop - SlabThickness - 0.2f, chordBottom = chordTop - trussDepth;
+        float diagonal = Mathf.Sqrt(Cell * Cell + trussDepth * trussDepth);
+        float diagonalAngle = Mathf.Atan2(trussDepth, Cell);
+        for (int i = 2; i < nx; i += 2)
+        {
+            float x = i * Cell;
+            Box(style.Frame, new Vector3(x, chordBottom, depth * 0.5f), new Vector3(0.35f, 0.35f, depth));
+            Box(style.Frame, new Vector3(x, chordTop, depth * 0.5f), new Vector3(0.3f, 0.3f, depth));
+            for (int k = 0; k < nz; k++)
+            {
+                if (k > 0)
+                    Box(Steel, new Vector3(x, (chordTop + chordBottom) * 0.5f, k * Cell), new Vector3(0.18f, trussDepth, 0.18f));
+                float tilt = k % 2 == 0 ? diagonalAngle : -diagonalAngle;
+                Box(Steel, new Vector3(x, (chordTop + chordBottom) * 0.5f, (k + 0.5f) * Cell), new Vector3(0.14f, 0.14f, diagonal), new Basis(Vector3.Right, tilt));
+            }
+            foreach (float z in new[] { 0f, depth })
+                Box(ColumnMat, new Vector3(x, roofTop * 0.5f, z), new Vector3(ColumnSize, roofTop - 0.01f, ColumnSize));
+        }
+    }
+
+    /// <summary>
+    /// A big void through a floor mask: at least 3 x 3 cells, keeping a ring of at least one cell
+    /// (a gallery) where the grid allows. Turns stacked storeys into one tall open room.
+    /// </summary>
+    private void CutVoid(bool[,] mask, int ox, int oz, int nx, int nz)
+    {
+        int w = Rng.RandiRange(Math.Min(3, nx), Math.Max(3, nx - 2)), d = Rng.RandiRange(Math.Min(3, nz), Math.Max(3, nz - 2));
+        int x0 = ox + Inset(nx - w), z0 = oz + Inset(nz - d);
+        for (int i = x0; i < Math.Min(ox + nx, x0 + w); i++)
+        for (int k = z0; k < Math.Min(oz + nz, z0 + d); k++)
+            mask[i, k] = false;
+    }
+
+    /// <summary>Offset of a void with <paramref name="slack"/> cells to spare, away from the edges if possible.</summary>
+    private int Inset(int slack) => slack >= 2 ? Rng.RandiRange(1, slack - 1) : Rng.RandiRange(0, Math.Max(0, slack));
 
     private void HouseCluster(Vector3 center)
     {
