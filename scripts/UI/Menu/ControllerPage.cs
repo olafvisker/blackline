@@ -60,7 +60,7 @@ public partial class ControllerPage : MenuPage
         string text = "Raw axes:";
         for (int i = 0; i < axes.Length; i++)
             text += $"  {i}: {axes[i],5:0.00}";
-        _rawAxes.Text = text;
+        _rawAxes.Text = text + "\n" + pilot.PressedButtonsText();
     }
 
     private void BuildRates(VBoxContainer tab)

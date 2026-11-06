@@ -102,6 +102,7 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
     private Transform3D _spawn;
     private PhysicsRayQueryParameters3D _ray;
     private bool? _lastArmSwitch;
+    private int? _lastArmPresses;
     private float _bank, _yaw, _flapPhase, _flapVisual, _powerCooldown, _stun, _perchGrace;
     private Vector3 _tumble;
     private int _frame;
@@ -182,7 +183,10 @@ public partial class BirdBody : CharacterBody3D, ICameraTarget
         if (armSwitch.HasValue && _lastArmSwitch.HasValue && armSwitch != _lastArmSwitch)
             Tucked = !armSwitch.Value;
         _lastArmSwitch = armSwitch;
-        if (Input.IsActionJustPressed("arm"))
+        int? armPresses = Pilot?.ArmPresses;
+        bool armButton = armPresses.HasValue && _lastArmPresses.HasValue && armPresses != _lastArmPresses;
+        _lastArmPresses = armPresses;
+        if (Input.IsActionJustPressed("arm") || armButton)
             Tucked = !Tucked;
         bool powerFlap = Input.IsActionJustPressed("flight_mode") && _powerCooldown <= 0f && Stamina > 0.08f;
         if (powerFlap)

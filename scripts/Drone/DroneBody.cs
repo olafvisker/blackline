@@ -47,6 +47,8 @@ public partial class DroneBody : RigidBody3D, ICameraTarget
     private bool? _lastAngleSwitch;
     private bool? _lastTurtleSwitch;
     private bool? _lastAirmodeSwitch;
+    // Last seen press counts of controller buttons bound to arm / angle / turtle / airmode.
+    private int? _lastArmPresses, _lastAnglePresses, _lastTurtlePresses, _lastAirmodePresses;
     private bool _wasArmed;
     private Vector3 _dragCenter;
     private readonly RandomNumberGenerator _random = new();
@@ -194,16 +196,16 @@ public partial class DroneBody : RigidBody3D, ICameraTarget
             ResetToSpawn();
         if (Input.IsActionJustPressed("reset_in_place"))
             ResetInPlace();
-        if (Input.IsActionJustPressed("turtle"))
+        if (Input.IsActionJustPressed("turtle") || Pressed(Pilot?.TurtlePresses, ref _lastTurtlePresses))
         {
             if (fc.Armed)
                 fc.ExitTurtle();
             else
                 fc.TurtleRequested = !fc.TurtleRequested;
         }
-        if (Input.IsActionJustPressed("flight_mode"))
+        if (Input.IsActionJustPressed("flight_mode") || Pressed(Pilot?.AnglePresses, ref _lastAnglePresses))
             fc.Mode = fc.Mode == FlightMode.Acro ? FlightMode.Angle : FlightMode.Acro;
-        if (Input.IsActionJustPressed("airmode"))
+        if (Input.IsActionJustPressed("airmode") || Pressed(Pilot?.AirmodePresses, ref _lastAirmodePresses))
             fc.AirmodeEnabled = !fc.AirmodeEnabled;
 
         // Radio switches act on change only (like Betaflight): a switch that is already
@@ -229,7 +231,7 @@ public partial class DroneBody : RigidBody3D, ICameraTarget
         _lastAirmodeSwitch = airmodeSwitch;
 
         bool? armSwitch = Pilot?.ArmSwitch;
-        bool armPressed = Input.IsActionJustPressed("arm");
+        bool armPressed = Input.IsActionJustPressed("arm") | Pressed(Pilot?.ArmPresses, ref _lastArmPresses);
         bool switchedOn = armSwitch == true && _lastArmSwitch == false;
         bool switchedOff = armSwitch == false && _lastArmSwitch == true;
         _lastArmSwitch = armSwitch;
@@ -241,6 +243,14 @@ public partial class DroneBody : RigidBody3D, ICameraTarget
             fc.ArmAngleLimit = UserSettings.ArmAngleLimit;
             fc.TryArm(Sticks, GlobalBasis);
         }
+    }
+
+    /// <summary>True when a bound button was pressed since the last check (the first check only records).</summary>
+    private static bool Pressed(int? presses, ref int? last)
+    {
+        bool pressed = presses.HasValue && last.HasValue && presses != last;
+        last = presses;
+        return pressed;
     }
 
     private void ApplyAerodynamics(Basis basis, Basis toLocal, Vector3 localAngularVelocity, out float motorCurrent)

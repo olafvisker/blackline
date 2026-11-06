@@ -182,6 +182,8 @@ public partial class Hud : CanvasLayer
         float[] axes = Pilot.RawAxes();
         for (int i = 0; i < axes.Length; i++)
             text += $"axis {i}: {axes[i],6:0.00}\n";
+        if (!Pilot.UsingKeyboard)
+            text += Pilot.PressedButtonsText() + "\n";
 
         Sticks s = Pilot.Sticks;
         return text + $"\nthrottle {s.Throttle:0.00}  yaw {s.Yaw:0.00}\npitch {s.Pitch:0.00}  roll {s.Roll:0.00}";

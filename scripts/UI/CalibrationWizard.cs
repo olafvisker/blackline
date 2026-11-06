@@ -74,7 +74,9 @@ public partial class CalibrationWizard : PanelContainer
         if (!Visible)
             return;
 
-        if (Input.IsActionJustPressed("ui_cancel"))
+        // In the switch steps gamepad buttons are being bound, so only the keyboard cancels / skips there
+        // (ui_cancel and ui_accept also include the gamepad's B and A buttons).
+        if (IsSwitchStep ? Input.IsActionJustPressed("ui_cancel") && Input.IsPhysicalKeyPressed(Key.Escape) : Input.IsActionJustPressed("ui_cancel"))
         {
             Close();
             return;
@@ -129,7 +131,7 @@ public partial class CalibrationWizard : PanelContainer
                 "Any position works: e.g. the middle of a 3-way switch.\n" +
                 $"(ENTER = skip, {keys})",
             SwitchPhase.Release =>
-                $"{name}: channel {_captured.Axis + 1} at {_captured.OnValue:0.00}.\nNow let go (leave a switch where it is)...",
+                $"{name}: {PilotInput.ChannelName(_captured.Axis)} at {_captured.OnValue:0.00}.\nNow let go (leave a switch where it is)...",
             _ =>
                 $"{name} set as a {(_captured.Button ? "BUTTON (each press toggles)" : "SWITCH (on in this position)")}.\n" +
                 "Put it back to OFF to continue.",
@@ -138,13 +140,17 @@ public partial class CalibrationWizard : PanelContainer
 
     private void UpdateStep(float delta)
     {
-        bool accept = Input.IsActionJustPressed("ui_accept");
+        bool accept = Input.IsActionJustPressed("ui_accept")
+                      && (!IsSwitchStep || Input.IsPhysicalKeyPressed(Key.Enter) || Input.IsPhysicalKeyPressed(Key.KpEnter));
         switch (_step)
         {
             case Step.Rest:
                 if (accept)
                 {
-                    _rest = (float[])Pilot.RawAxes().Clone();
+                    _rest = (float[])Pilot.RawChannels().Clone();
+                    // Buttons rest released, even the one that was just pressed to continue.
+                    for (int i = PilotInput.AxisCount; i < _rest.Length; i++)
+                        _rest[i] = 0f;
                     _step++;
                 }
                 break;
@@ -159,7 +165,7 @@ public partial class CalibrationWizard : PanelContainer
                 break;
 
             default:
-                if (DetectAxis(delta, DetectThreshold) is int axis)
+                if (DetectAxis(delta, DetectThreshold, PilotInput.AxisCount) is int axis)
                 {
                     float[] raw = Pilot.RawAxes();
                     AssignStick(_step, new AxisBinding(axis, _rest[axis], raw[axis]));
@@ -172,7 +178,7 @@ public partial class CalibrationWizard : PanelContainer
 
     private void UpdateSwitchStep(float delta, bool accept)
     {
-        float[] raw = Pilot.RawAxes();
+        float[] raw = Pilot.RawChannels();
         switch (_phase)
         {
             case SwitchPhase.Detect:
@@ -181,7 +187,7 @@ public partial class CalibrationWizard : PanelContainer
                     NextStep();
                     return;
                 }
-                if (DetectAxis(delta, SwitchDetectThreshold) is int axis)
+                if (DetectAxis(delta, SwitchDetectThreshold, PilotInput.ChannelCount) is int axis)
                 {
                     _captured = new SwitchBinding(axis, raw[axis]);
                     _releaseTimer = 0f;
@@ -222,13 +228,16 @@ public partial class CalibrationWizard : PanelContainer
             Pilot.ApplyMapping(_mapping);
     }
 
-    /// <summary>Returns an axis once one (not used by a stick) has been held far from its rest value.</summary>
-    private int? DetectAxis(float delta, float threshold)
+    /// <summary>
+    /// Returns a channel once one (not used by a stick) has been held far from its rest value.
+    /// Sticks only look at the axes; switches also at the buttons.
+    /// </summary>
+    private int? DetectAxis(float delta, float threshold, int channels)
     {
-        float[] raw = Pilot.RawAxes();
+        float[] raw = Pilot.RawChannels();
         int best = -1;
         float bestDeviation = threshold;
-        for (int i = 0; i < raw.Length; i++)
+        for (int i = 0; i < channels; i++)
         {
             float deviation = Mathf.Abs(raw[i] - _rest[i]);
             if (!_stickAxes.Contains(i) && deviation > bestDeviation)
@@ -284,6 +293,6 @@ public partial class CalibrationWizard : PanelContainer
         string text = "";
         for (int i = 0; i < raw.Length; i++)
             text += $"axis {i}: {raw[i],6:0.00}{(_stickAxes.Contains(i) ? "  (stick)" : "")}\n";
-        return text;
+        return text + Pilot.PressedButtonsText() + "\n";
     }
 }
